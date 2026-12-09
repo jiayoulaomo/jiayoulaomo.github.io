@@ -49,7 +49,6 @@ h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .04em; white-
 .ofrow { display: flex; gap: 8px; }
 .ofrow #ofree { flex: 1; min-width: 0; }
 .ofrow #oscan2 { flex: none; }
-#oscan { display: none !important; }
 .ofrow #ohand { flex: none; }
 #ohandv { margin: 8px 0; } #ohandv summary { cursor: pointer; color: var(--brand); font-weight: 600; padding: 6px 0; } #ohandv img { display: block; max-width: 100%; border-radius: 12px; margin-top: 6px; }
 #qmode.on { background: var(--brand, #333); border-color: var(--brand, #333); color: #fff; }
@@ -982,9 +981,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       <input id="fcamin" type="file" accept="image/*" capture="environment" hidden>
       <input id="falbin" type="file" accept="image/*" hidden>
     </div>
-    <button class="btn primary" id="oscan" type="button" hidden style="display:none">扫描开单</button>
     <div class="visbox" id="visbox" hidden><button class="btn" id="visbtn" type="button">🧠 更新识图</button><p class="hint" id="visst" role="status"></p></div>
-    <div id="scgun" hidden><div style="display:flex;gap:8px;margin:10px 0"><input id="scin" type="text" inputmode="none" autocomplete="off" autocapitalize="characters" placeholder="扫码枪扫这里，或输入编码按回车" style="flex:1;min-width:0;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:10px;background:transparent;color:inherit"><button class="btn" id="sckb" type="button">键盘</button><button class="btn" id="sctmp" type="button" hidden>当临时款</button><button class="btn primary" id="scgo" type="button">去开单</button></div><div id="scs" role="status" style="min-height:22px;margin-bottom:8px"></div></div>
     <div class="fshot" id="fshot" hidden><img id="fimg" alt="你拍的照片"><div class="ftext"><div id="fstat" role="status"></div><div id="fdesc"></div></div></div>
     <section class="fsec" id="fcodes" hidden><h2>编码对上的</h2><div class="grid mini" id="fcodeg"></div></section>
     <section class="fsec" id="fsim" hidden><h2 id="fsimh">相似款</h2><p class="note" id="fsimn"></p><div class="grid mini" id="fsimg"></div></section>
@@ -1732,14 +1729,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function ebSave() { const f = $('form'); if (f.requestSubmit) f.requestSubmit($('save')); else $('save').click(); }
   $('ebok').addEventListener('click', ebSave);
   $('ebno').addEventListener('click', () => { dirty = false; if (cur) fillDetail(cur); });
-  function phNode(phs) {
-    const w = document.createElement('div');
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'peek'; b.textContent = `看 ${phs.length} 次改价`;
-    const l = document.createElement('div'); l.className = 'phl'; l.hidden = true;
-    for (const h of phs.slice().reverse()) { const r = document.createElement('div'); r.textContent = `${h.d || ''}　${priceText(h.from)} → ${priceText(h.to)}` + (h.via ? `（${h.via}）` : ''); l.appendChild(r); }
-    b.addEventListener('click', () => { l.hidden = !l.hidden; b.textContent = l.hidden ? `看 ${phs.length} 次改价` : '收起'; });
-    w.append(b, l); return w;
-  }
   const phEntry = (from, to, via, at) => ({ from, to, d: at ? localDate(at) : today(), at: at || new Date().toISOString(), via, who: ME || '' });
   // 上传时间：新上传的 id 里带着上传那一刻的时间（u-时间戳…），合并、修改都不会变
   function upTime(x) { const m = /^u-([0-9a-z]{8})/.exec(String(x && x.id || '')); if (m) { const t = parseInt(m[1], 36); if (t > 1.6e12 && t < 2.2e12) return new Date(t).toISOString(); } const d = x && x.up ? UPL.get(x.id) || {} : {}; return String(d.up_at || d.at || (x && x.at) || ''); }
@@ -2315,22 +2304,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       const mm = new Map(); for (const doc of snap.docs) if (doc.exists) { const d = doc.data(); mm.set(doc.id, Array.isArray(d.moves) ? d.moves : []); }
       MONTHS.set(uid, mm); if (uid === ME) myLoaded = true; salesChanged();
     }, () => { if (uid === ME) myLoaded = true; });
-  }
-  async function addSale(it, q, n) {
-    if (!db || !ME || sbBusy) return false;
-    if (!myLoaded) { sbStat('还在连接，等两秒再点一次。', true); return false; }
-    const at = new Date().toISOString(), d = localDate(at), ym = d.slice(0, 7);
-    const mine = (MONTHS.get(ME) && MONTHS.get(ME).get(ym)) || [];
-    sbBusy = true; renderStock(it, E(it)); sbStat('正在保存…');
-    try {
-      if (!SALESU.has(ME)) await db.collection('sales').doc(ME).set({ nick: myNick || '', at });
-      await db.collection('sales/' + ME + '/m').doc(ym).set({ moves: mine.concat([{ id: newMoveId(), item: it.id, q, d, at, n }]) });
-      sbStat(`已出库 ${q} 件（${hhmm(at)}）。`); return true;
-    } catch (err) {
-      const c = err && err.code;
-      sbStat(c === 'invalid_argument' ? '没有保存：你还没有出库权限，请让老板在分享里把你加进来（可编辑）。' : '没有保存，请检查网络后再试一次。', true);
-      return false;
-    } finally { sbBusy = false; if (cur === it) renderStock(it, E(it)); }
   }
   async function removeSale(it, m) {
     if (!db || sbBusy) return;
@@ -5333,11 +5306,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   let PACK = new Map(), packSub = false, bulCb = null, bulId = '';
   function watchPack() { if (packSub || !db) return; packSub = true; db.collection('pack').onSnapshot((snap) => { PACK = new Map(); for (const d of snap.docs) if (d.exists) PACK.set(d.id, d.data()); }, () => {}); }
   const bultoOf = (id) => { const p = id && PACK.get(id), n = p ? Number(p.b) : 0; return n > 0 ? n : 0; };
-  function askBulto(id, cb) {
-    const it = BYID.get(id); if (!it || !db || !canWrite) return;
-    bulId = id; bulCb = cb; $('bult').textContent = `${E(it).code || '这一款'}：一个 bulto 几件？`; $('bulin').value = bultoOf(id) || ''; $('bulst').textContent = '';
-    $('bulp').hidden = false; setTimeout(() => { $('bulin').focus(); $('bulin').select(); }, 30);
-  }
   async function bulSave() {
     const v = readQty($('bulin').value); if (!(v > 0 && v <= 99999)) { $('bulst').textContent = '填大于 0 的整数。'; return; }
     $('bulok').disabled = true;
@@ -5776,8 +5744,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   let BCM = {}; try { BCM = JSON.parse(localStorage.getItem('bc_map') || '{}') || {}; } catch (e) {}
   const bcSave = () => { try { localStorage.setItem('bc_map', JSON.stringify(BCM)); } catch (e) {} };
   const isBar = (s) => /^\d{8,}$/.test(s);
-  function scPend() { $('scan').hidden = true; $('sctmp').hidden = false; const i = $('scin'); i.placeholder = '这个条码是哪款？输入图库编码回车'; i.inputMode = 'text'; i.focus(); scStat('新条码 ' + SC.pend + '：输入它对应的图库编码（如 F2603）回车，以后就自动对上。'); }
-  function scPendEnd() { SC.pend = ''; $('sctmp').hidden = true; const i = $('scin'); i.placeholder = '扫码枪扫这里，或输入编码按回车'; i.inputMode = 'none'; i.focus(); }
   // 吊牌条码常常是“款号 + 颜色/尺码”（比如 DMK5662 + 0010082）：开头正好是图库里某一款的编码，就认那一款
   function prefixItem(c) {
     const k = norm(String(c)); if (k.length < 8) return null; let best = 0, hit = [];
@@ -5795,7 +5761,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     m.textContent += '\n\n检测结果：\n' + L.join('\n');
   }
   function scErr(e) { const m = $('scerr'); m.textContent = '摄像头打不开（' + ((e && e.name) || '未知原因') + '）。可能是没允许摄像头，或这个页面环境不让用。请点下面的“拍一张”，用手机相机拍条码或编码。'; m.hidden = false; scDiag(m); }
-  function scStat(t, err) { for (const id of ['scstat', 'scs', 'scerr']) { const e = $(id); if (e) { e.textContent = t; e.classList.toggle('err', !!err); } } if (!$('scan').hidden) $('scerr').hidden = !$('scv').hidden; }
+  function scStat(t, err) { for (const id of ['scstat', 'scerr']) { const e = $(id); if (e) { e.textContent = t; e.classList.toggle('err', !!err); } } if (!$('scan').hidden) $('scerr').hidden = !$('scv').hidden; }
   const codeKey = (s) => norm(String(s || '').replace(/9999/g, ''));
   const cfold = (k) => k.replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
   function lev1(a, b) {
@@ -5925,43 +5891,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     SC.ai = false; return false;
   }
   const scFrame = () => aimFrame($('scv'), document.querySelector('#scan .scbox'));
-  async function scOpen() {
-    $('scan').hidden = false; SC.last.clear(); SC.n = 0; $('scerr').hidden = true; scStat('正在打开摄像头…');
-    try {
-      SC.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
-      $('scv').srcObject = SC.stream; await $('scv').play();
-    } catch (e) { SC.stream = null; scErr(e); scStat('这里打不开摄像头（可能没允许，或这个页面不让用）。可以点“拍一张”用手机相机。', true); return; }
-    if ('BarcodeDetector' in window) { SC.det = SC.det || new BarcodeDetector(); SC.timer = setInterval(scTick, 300); scStat('对准条码会自动加进单子；印的编码点“读编码”。'); }
-    else scStat('这个浏览器不能自动读条码。印的编码点“读编码”。');
-    SC.atimer = setInterval(async () => { if ($('scauto').checked && SC.stream && !SC.ai) scRead(await scFrame(), true); }, 3500);
-  }
   function scClose() { try { scPrevClose(); $('sccands').hidden = true; $('sccands').textContent = ''; } catch (e) {} clearInterval(SC.timer); clearInterval(SC.atimer); if (SC.stream) SC.stream.getTracks().forEach((t) => t.stop()); SC.stream = null; $('scv').srcObject = null; $('scauto').checked = false; scLive(false); $('scan').hidden = true; if (SC.n) { SC.n = 0; try { openOrd(); } catch (e) {} } }
-  $('scin').addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Enter') return; ev.preventDefault(); const v = $('scin').value.trim(); $('scin').value = ''; if (!v) return;
-    if (SC.pend && !isBar(v)) {
-      if (!scExact(v)) { scStat('图库里没有 ' + v + '。再输入，或点“当临时款”。', true); return; }
-      const p = SC.pend; BCM[norm(p)] = v; bcSave(); scPendEnd(); scAdd(p, true); return;
-    }
-    scAdd(v, true);
-  });
-  $('sctmp').addEventListener('click', () => { const p = SC.pend; scPendEnd(); if (p) scAdd(p, true, true); });
-  $('sckb').addEventListener('click', () => { const i = $('scin'); i.inputMode = i.inputMode === 'none' ? 'text' : 'none'; i.blur(); i.focus(); });
-  $('scgo').addEventListener('click', () => { SC.n = 0; openOrd(); });
   async function scAllow() { const ok = await claudeAllow((t, bad) => scStat(t, bad)); if (ok) $('scallow').hidden = true; }
-  async function scAllowOld() {
-    try {
-      const P = await window.claude.use('permissions'); if (!P) { scStat('这里没有权限面板。请在页面上方的菜单里找“权限”。', true); return; }
-      let st = await P.state('sample');
-      if (st === 'prompt') st = (await P.request(['sample'])).sample;
-      if (st === 'denied') { try { await P.manage(); } catch (e) { scStat('请在页面上方的菜单里找“权限”，把 Claude 打开。', true); return; } st = await P.state('sample'); }
-      if (st === 'granted') {
-        const sm = await window.claude.use('sample'), lim = sm && await sm.limits();
-        if (sm && lim && lim.images) { sample = sm; aiOff = ''; $('scallow').hidden = true; scStat('可以读编码了。'); return; }
-        scStat('已允许，但这个页面没有开图片识别。', true); return;
-      }
-      scStat(st === 'unavailable' ? '这个页面没有开 Claude 识图（或这里不支持），需要在发布时加上。' : '还没有允许。', true);
-    } catch (e) { scStat('查不到权限状态。', true); }
-  }
   $('scallow').addEventListener('click', scAllow);
 
   // ---- 扫描共用：只看取景框里那一块（裁出来读，快也准）；看到字、停稳约半秒就自动读；没读到会再试，读到了要移开才会再读 ----
@@ -6030,7 +5961,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     SCA.reset(); ocrWarm(); SC.atimer = setInterval(scMotion, 250);
     scStat(sample && !aiOff ? '对准编码，框变绿后停一下，就会自动读、自动加进单子。\n同一款要加两件就移开再对准一次。' : '对准条码会自动加；印的编码要先点“允许 Claude”。');
   }
-  $('oscan').addEventListener('click', scBurst);
   $('oscan2').addEventListener('click', scBurst); // 开单页里的扫描：扫到的直接加进这一单
   // 手写单：拍照 → 认出每一行的“价格 x 件数”（有编码也认），加进这一单；编码以后再补，补上就会连到图库的图
   // ---- 手写单：一行一般是“件数 x 单价 = 小计”。用乘法对不对得上来纠正认错的字 ----
@@ -6147,24 +6077,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     }
     return best ? handFix(best) : { lines: [], tot: 0, sum: 0, ok: false };
   }
-  function handLines(words) {
-    const ws = words.filter((w) => String(w.text).trim()).map((w) => ({ t: String(w.text), x: w.x || 0, y: w.y || 0, h: Math.max(1, w.h || 1) })).sort((a, b) => a.y - b.y);
-    const rows = [];
-    for (const w of ws) { const r = rows.find((r) => Math.abs(r.y - w.y) < Math.max(r.h, w.h) * 0.6); if (r) { r.ws.push(w); r.h = Math.max(r.h, w.h); } else rows.push({ y: w.y, h: w.h, ws: [w] }); }
-    return rows.map((r) => r.ws.sort((a, b) => a.x - b.x).map((w) => w.t).join(' '));
-  }
-  function handParse(text) {
-    let t = ' ' + String(text).toUpperCase().replace(/[×✕✖*＊]/g, 'X') + ' ';
-    t = t.replace(/(\d)[O](?=\d|\b)/g, '$10').replace(/(\d)[IL|](?=\d|\b)/g, '$11').replace(/\b[O](?=\d)/g, '0');
-    const m = t.match(/\$?\s*(\d{1,4}(?:\.\d{1,2})?)\s*X\s*(\d{1,4})/) || t.match(/(\d{1,3})\s*(?:PZS?|PCS|PZAS)\b\s*\$?\s*(\d{2,4})/);
-    if (!m) return null;
-    let a = Number(m[1]), b = Number(m[2]), price = a, q = b;
-    if (b >= 20 && a < 20) { price = b; q = a; }
-    if (!(q > 0 && q < 1000) || !(price > 0)) return null;
-    let code = '';
-    for (const tok of t.replace(m[0], ' ').split(/\s+/)) { const k = tok.replace(/^[^A-Z0-9#]+|[^A-Z0-9#]+$/g, ''); if (k.length >= 3 && /[A-Z]/.test(k) && /\d/.test(k) && !/^\d+(PZS?|PCS)$/.test(k)) { code = k; break; } }
-    return { price, q, code };
-  }
   $('ohand').addEventListener('click', () => $('ohandin').click());
   $('ohandin').addEventListener('change', async (ev) => {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
@@ -6221,7 +6133,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
         const code = K.buf; K.buf = ''; K.n = 0;
         if (!fast) return;
         // 扫描机打进了某个输入框（比如搜索框）：把它打进去的字撤掉，按扫码处理
-        if (el && el.id === 'scin') return; // 旧的扫码框自己处理
         if (el && 'value' in el && K.el === el && el.value.endsWith(code)) { el.value = el.value.slice(0, el.value.length - code.length); el.dispatchEvent(new Event('input', { bubbles: true })); }
         ev.preventDefault(); gunCode(code); return;
       }
@@ -6434,17 +6345,6 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
       if (txt) { tagCorner(); $('tagok').disabled = false; } else $('taghint').textContent = '现在没有价格，可以还原成原来的图。';
       tagDraw();
     } catch (err) { if (TG && TG.it === it) $('tagst').textContent = '图片没打开，请检查网络后再试。'; }
-  }
-  async function tagAsk(it) {
-    const T = TG; if (!sample || aiOff || !T || !T.im) return;
-    const h0 = $('taghint').textContent; $('taghint').textContent = h0 + ' 正在请 Claude 看哪里是空的…';
-    let vis = null; try { vis = await tagVision(T.im, T.base); } catch (e) { vis = null; }
-    if (TG !== T || T.it !== it) return;
-    T.vis = vis;
-    if (T.manual || !vis) { $('taghint').textContent = T.manual ? '换好位置了。还可以再点别的地方。' : h0; return; }
-    const r = tagFind(T.im, T.txt, null, vis);
-    if (r.how === 'vis') { T.f = r.f; T.x = r.x; T.y = r.y; T.how = r.how; $('taghint').textContent = 'Claude 看过图了，放在空的地方。不满意就点图片上想放的位置。'; tagDraw(); }
-    else $('taghint').textContent = h0;
   }
   function tagClose() { $('tagp').hidden = true; TG = null; }
   $('tagopen').addEventListener('click', () => { if (cur) openTag(cur); });
@@ -6993,12 +6893,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
   }
   const SW = { stream: null, t: 0, prev: null, stable: 0, lastSig: null, busy: false, bar: false, lastAt: 0, hitAt: 0, det: null, ctl: null, wait: 0 };
   function swStat(t, cls) { const e = $('scwst'); e.textContent = t; e.className = cls || ''; }
-  function swSig(v) {
-    try { const c = SW.cv || (SW.cv = document.createElement('canvas')); c.width = 32; c.height = 24; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 32, 24);
-      const p = g.getImageData(0, 0, 32, 24).data, o = new Float32Array(768); for (let i = 0; i < 768; i++) o[i] = p[i * 4] * 0.3 + p[i * 4 + 1] * 0.59 + p[i * 4 + 2] * 0.11; return o; } catch (e) { return null; }
-  }
   const sigDiff = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; };
-  const sigTex = (a) => { let m = 0; for (const v of a) m += v; m /= a.length; let d = 0; for (const v of a) d += (v - m) * (v - m); return Math.sqrt(d / a.length) > 14; };
   function swFrame() { return aimFrame($('scwv'), document.querySelector('#scw .scwaim')); }
   function swCands(list, label) { const b = $('scwb2'); b.textContent = ''; if (!list.length) return; openFinder(); $('fshot').hidden = true; $('fsim').hidden = true; showCodes(list, label); }
   function swHit(it, how) {
@@ -7071,7 +6966,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     w.addEventListener('pointermove', (ev) => { if (!p || ev.pointerId !== p.id) return; const x = Math.max(4, Math.min(innerWidth - w.offsetWidth - 4, ev.clientX - p.dx)), y = Math.max(4, Math.min(innerHeight - w.offsetHeight - 4, ev.clientY - p.dy)); w.style.left = x + 'px'; w.style.top = y + 'px'; w.style.right = 'auto'; swDock(); w.style.bottom = 'auto'; });
     const up = () => { p = null; }; w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up);
   }
-  function openFinder() { allowUI(); try { $('oscan').hidden = !(P('ord') || P('ordok')); $('scgun').hidden = true; } catch (e) {} try { $('visbox').hidden = !(db && window.VIS && visCan()); if (!$('visbox').hidden) visLoad().then(visLabel).catch(() => {}); } catch (e) {} $('finder').hidden = false; document.body.style.overflow = 'hidden'; }
+  function openFinder() { allowUI(); try { $('visbox').hidden = !(db && window.VIS && visCan()); if (!$('visbox').hidden) visLoad().then(visLabel).catch(() => {}); } catch (e) {} $('finder').hidden = false; document.body.style.overflow = 'hidden'; }
   function closeFinder() { if (fctl) fctl.abort(); frun++; $('finder').hidden = true; if ($('sheet').hidden && $('rec').hidden) document.body.style.overflow = ''; }
   $('find').addEventListener('click', openFinder);
   $('fback').addEventListener('click', closeFinder);
