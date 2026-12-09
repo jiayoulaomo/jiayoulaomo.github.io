@@ -4123,7 +4123,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   const HOW_ES = { '现金': 'Efectivo', '转账': 'Transferencia', '刷卡': 'Tarjeta' };
   function slipText(S) {
-    const out = [SHOP_ADDR, `Nota de venta${S.no ? ' #' + S.no : ''}`, `${S.d.split('-').reverse().join('/')} ${hhmm(S.at)}`];
+    const out = [`Nota de venta${S.no ? ' #' + S.no : ''}`, `${S.d.split('-').reverse().join('/')} ${hhmm(S.at)}`];
     if (S.party) out.push(`Cliente: ${S.party}`);
     out.push('');
     for (const l of S.lines) out.push(`${l.code}  x${l.q}` + (l.price !== null ? `  $${l.price} = $${r2(l.price * l.q)}` : ''));
@@ -4144,7 +4144,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const dash = () => { y += Math.round(18 * k); g.lineWidth = Math.max(2, Math.round(2 * k)); g.setLineDash([Math.round(8 * k), Math.round(6 * k)]); g.beginPath(); g.moveTo(pad, y); g.lineTo(W - pad, y); g.stroke(); g.setLineDash([]); y += Math.round(14 * k); };
     const fit = (t, max) => { let u = String(t); while (u.length > 2 && g.measureText(u).width > max) u = u.slice(0, -2) + '…'; return u; };
     let y = Math.round(70 * k); // 最上面留空：店名先不写
-    g.font = F(700, 28); C(SHOP_ADDR);
     dash(); y += Math.round(26 * k);
     g.font = F(800, 30); g.fillText('NOTA DE VENTA', pad, y); if (S.no) { g.font = F(600, 22); R('Folio ' + S.no, W - pad); }
     y += Math.round(34 * k); g.font = F(500, 22); g.fillText(`Fecha: ${S.d.split('-').reverse().join('/')}   ${hhmm(S.at)}`, pad, y);
