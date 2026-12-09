@@ -46,10 +46,11 @@ h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .04em; white-
 #q { flex: 1; min-width: 0; font: 500 17px var(--font-code); padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
 #q:focus { outline: none; border-color: var(--accent); }
 #qmode { font: inherit; font-weight: 700; padding: 0; width: 44px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap; }
-.ofrow { display: flex; gap: 8px; }
-.ofrow #ofree { flex: 1; min-width: 0; }
-.ofrow #oscan2 { flex: none; }
-.ofrow #ohand { flex: none; }
+.ofrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.ofrow #ofree { flex: 1 1 100%; min-width: 0; }
+.ofrow #oscan2 { flex: 1 1 0; min-width: 0; }
+#oscan { display: none !important; }
+.ofrow #ohand { flex: 1 1 0; min-width: 0; }
 #ohandv { margin: 8px 0; } #ohandv summary { cursor: pointer; color: var(--brand); font-weight: 600; padding: 6px 0; } #ohandv img { display: block; max-width: 100%; border-radius: 12px; margin-top: 6px; }
 #qmode.on { background: var(--brand, #333); border-color: var(--brand, #333); color: #fff; }
 #clear { font: inherit; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); cursor: pointer; }
@@ -951,7 +952,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       <input id="fcamin" type="file" accept="image/*" capture="environment" hidden>
       <input id="falbin" type="file" accept="image/*" hidden>
     </div>
-    <button class="btn primary" id="oscan" type="button" hidden style="width:100%;margin:10px 0">连拍开单（拍一张自动加进开单）</button>
+    <button class="btn primary" id="oscan" type="button" hidden style="display:none">扫描开单</button>
     <div class="visbox" id="visbox" hidden><button class="btn" id="visbtn" type="button">🧠 更新识图</button><p class="hint" id="visst" role="status"></p></div>
     <div id="scgun" hidden><div style="display:flex;gap:8px;margin:10px 0"><input id="scin" type="text" inputmode="none" autocomplete="off" autocapitalize="characters" placeholder="扫码枪扫这里，或输入编码按回车" style="flex:1;min-width:0;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:10px;background:transparent;color:inherit"><button class="btn" id="sckb" type="button">键盘</button><button class="btn" id="sctmp" type="button" hidden>当临时款</button><button class="btn primary" id="scgo" type="button">去开单</button></div><div id="scs" role="status" style="min-height:22px;margin-bottom:8px"></div></div>
     <div class="fshot" id="fshot" hidden><img id="fimg" alt="你拍的照片"><div class="ftext"><div id="fstat" role="status"></div><div id="fdesc"></div></div></div>
@@ -1205,7 +1206,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <div class="search"><input id="oq" type="search" inputmode="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="oqclear" type="button">清空</button></div>
     <div class="grid mini" id="ores"></div>
     <details id="ohandv" hidden><summary>📄 对照手写单原图</summary><img id="ohandimg" alt="手写单"></details>
-    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
+    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描开单</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
     <section class="box"><div class="oshr"><h2 id="olines-h">这一单</h2><button class="btn" id="oshare" type="button" hidden>🔗 共享给别人清点</button></div><p class="hint oshh" id="oshh" hidden></p><ol class="olines" id="olines"></ol><div class="ototal"><span id="ocount"></span><b id="ototal"></b></div></section>
     <div class="box">
       <div class="field"><label for="onote">备注</label><input id="onote" type="text" autocomplete="off"></div>
@@ -5652,7 +5653,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     } catch (e) { scStat('查不到权限状态。', true); }
   }
   $('scallow').addEventListener('click', scAllow);
-  // 连拍开单：能开实时摄像头就一直开着，对准编码停一下自动读、自动加进单子；开不了才用“拍一张”
+  // 扫描开单（只在开单页）：能开实时摄像头就一直开着，对准编码停一下自动读、自动加进单子；开不了才用“拍一张”
   function scLive(on) { $('scv').hidden = !on; document.querySelector('#scan .scbox').hidden = !on; $('scread').hidden = !on; document.querySelector('#scan .scau').hidden = !on; }
   async function scMotion() {
     const v = $('scv'); if (!SC.stream || v.readyState < 2 || document.hidden || SC.ai) return;
