@@ -1145,6 +1145,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   <div class="finder-body">
     <section class="box"><p class="hint">把客人要的货（文字）复制过来，粘贴在下面。每一行打一行，右边带两个方框，方便打勾、写数量。</p>
       <textarea id="plin" rows="8" placeholder="长按这里 → 粘贴" aria-label="货单文字" style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)"></textarea>
+      <label class="hint ck"><input type="checkbox" id="plwa" checked> 去掉 WhatsApp 时间和名字</label>
       <div class="actions prnrow"><button class="btn primary" id="plusb" type="button">🧾 小票机打印</button><button class="btn primary" id="plrm" type="button">📡 让店里平板打印</button><button class="btn" id="plsys" type="button">🖨 系统打印</button></div>
       <p class="status" id="plst" role="status"></p></section>
     <section class="box"><h2 id="plh">预览</h2><img id="plimg" alt="货单预览" style="width:100%;max-width:420px;border:1px solid var(--line);border-radius:8px;background:#fff"></section>
@@ -4248,7 +4249,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     // 从 WhatsApp 复制会带时间和谁发的：“[14:02, 9/12/2026] 名字: ”“[9/12/26 2:02 p. m.] +52 1 222…: ”“9/12/26, 14:02 - 名字: ”，都去掉；只剩时间/名字的行、“图片已省略”之类的也不要
     const WA1 = /^\s*\[[^\]]*\d{1,2}[:.]\d{2}[^\]]*\]\s*(?:[^:]{1,60}:\s*)?/, WA2 = /^\s*\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?\s?m\.?)?\s*[-–]\s*(?:[^:]{1,60}:\s*)?/i;
     const JUNK = /^(<?(multimedia omitido|media omitted|imagen omitida|image omitted|sticker omitido|sticker omitted|audio omitido|video omitido|documento omitido)>?|se eliminó este mensaje\.?|este mensaje fue eliminado\.?|this message was deleted\.?|‎?<se editó este mensaje\.?>|\d{1,2}:\d{2}(\s*[ap]\.?\s?m\.?)?)$/i;
-    return String(t || '').split(/\r?\n/).map((l) => l.replace(/[\u200e\u200f]/g, '').replace(WA1, '').replace(WA2, '').trim()).filter((l) => l && !JUNK.test(l));
+    const wa = !$('plwa') || $('plwa').checked; // 开关关掉：原样打印，只去掉空行
+    return String(t || '').split(/\r?\n/).map((l) => (wa ? l.replace(/[\u200e\u200f]/g, '').replace(WA1, '').replace(WA2, '') : l).trim()).filter((l) => l && (!wa || !JUNK.test(l)));
   }
   function listCanvas(lines, W) {
     W = W || prnW(); const big = W >= 500, fs = big ? 26 : 20, lh = Math.round(fs * 1.35), bx = big ? 34 : 26, gap = big ? 10 : 8, pad = big ? 14 : 10;
@@ -4273,6 +4275,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function openPl() { $('plst').textContent = ''; plPreview(); prnHostUI(); $('plp').hidden = false; document.body.style.overflow = 'hidden'; }
   function closePl() { $('plp').hidden = true; if ($('sheet').hidden && $('finder').hidden && $('ord').hidden) document.body.style.overflow = ''; }
   $('plbtn').addEventListener('click', openPl); $('plback').addEventListener('click', closePl);
+  $('plwa').addEventListener('change', plPreview);
   $('plin').addEventListener('input', () => { clearTimeout(openPl.t); openPl.t = setTimeout(plPreview, 300); });
   $('plusb').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnCanvas(() => listCanvas(L), $('plst'), true); });
   $('plsys').addEventListener('click', () => {
