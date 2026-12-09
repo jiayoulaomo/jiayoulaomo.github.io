@@ -432,6 +432,14 @@ body.editing.sheeton #ordbtn { display: none !important; }
 #oslip { justify-self: start; }
 .oslipr { display: flex; gap: 8px; flex-wrap: wrap; }
 .prnrow { align-items: center; }
+.dupg { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 8px; }
+.duph { font-weight: 700; }
+.dupr { display: flex; gap: 8px; overflow-x: auto; }
+.dupc { flex: none; width: 110px; display: grid; gap: 3px; font-size: 12px; }
+.dupc .ph { width: 110px; border-radius: 8px; }
+.dupc.keep .ph { outline: 3px solid var(--brand); }
+.dupc b { font-size: 13px; }
+.dupc.keep b { color: var(--brand); }
 .prnw { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .prnw select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); }
 .ppl .acts3 button.on { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
@@ -930,6 +938,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <button id="pplbtn" type="button" hidden>人员</button>
     <button id="bakbtn" type="button" hidden>备份</button>
     <button id="qrbtn" type="button" hidden>加群二维码</button>
+    <button id="plbtn" type="button" hidden>🧾 打印货单</button>
   </div>
   </div>
   <div class="prevbar" id="prevbar" hidden><span>正在预览员工看到的样子（这里不会真的出库）</span><button id="prevexit" type="button">退出预览</button></div>
@@ -1110,6 +1119,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       <div class="actions"><button class="btn" id="bakchk" type="button">检查</button><label class="btn" for="bakfile">选文件</label><input id="bakfile" type="file" accept=".json,application/json,text/plain" hidden></div>
       <div id="bakplan"></div>
     </section>
+    <section class="box bk" id="dupbox"><h2>合并重复的款</h2><p class="hint">编码一样、图片也一样（价格贴纸不算）的，合成一款：留最新上传的那张和它的价格，旧的价格放进价格记录（按它们当时上传的时间）。</p>
+      <div class="actions"><button class="btn" id="dupfind" type="button">🔍 找重复</button><button class="btn primary" id="dupall" type="button" hidden>全部合并</button></div>
+      <p class="hint" id="dupst" role="status"></p><div id="duplist"></div></section>
     <p class="status" id="bakstat" role="status"></p>
   </div>
 </div>
@@ -1128,9 +1140,20 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   </div>
 </div>
 
+<div class="finder" id="plp" hidden>
+  <div class="sheet-bar"><button class="btn" id="plback" type="button">返回</button><span class="t">打印货单</span></div>
+  <div class="finder-body">
+    <section class="box"><p class="hint">把客人要的货（文字）复制过来，粘贴在下面。每一行打一行，右边带两个方框，方便打勾、写数量。</p>
+      <textarea id="plin" rows="8" placeholder="长按这里 → 粘贴" aria-label="货单文字" style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)"></textarea>
+      <div class="actions prnrow"><button class="btn primary" id="plusb" type="button">🧾 小票机打印</button><button class="btn primary" id="plrm" type="button">📡 让店里平板打印</button><button class="btn" id="plsys" type="button">🖨 系统打印</button></div>
+      <p class="status" id="plst" role="status"></p></section>
+    <section class="box"><h2 id="plh">预览</h2><img id="plimg" alt="货单预览" style="width:100%;max-width:420px;border:1px solid var(--line);border-radius:8px;background:#fff"></section>
+    <section class="box prnhost"><label class="hint ck"><input type="checkbox" class="prnhostck"> 这台平板接着小票机：别的手机点“📡 让店里平板打印”，就在这台打出来（网站要开着）</label><p class="hint prnhostst"></p></section>
+  </div>
+</div>
 <div class="finder" id="slipp" hidden>
   <div class="sheet-bar"><button class="btn" id="slipback" type="button">返回</button><span class="t">小票</span></div>
-  <div class="finder-body slipb"><img id="slipimg" alt="小票"><div class="actions"><button class="btn primary" id="slipshare" type="button">📤 发给客人</button><button class="btn" id="slipcopy" type="button">📋 复制文字</button><button class="btn" id="slipprint" type="button">🖨 系统打印</button></div><div class="actions prnrow"><button class="btn primary" id="slipusb" type="button">🧾 小票机打印</button><button class="btn" id="slipusbsw" type="button">🔄 换打印机</button><label class="prnw">纸宽 <select id="prnwsel" aria-label="小票纸宽"><option value="80">80mm</option><option value="58">58mm</option></select></label></div><p class="status" id="slipstat" role="status"></p></div>
+  <div class="finder-body slipb"><img id="slipimg" alt="小票"><div class="actions"><button class="btn primary" id="slipshare" type="button">📤 发给客人</button><button class="btn" id="slipcopy" type="button">📋 复制文字</button><button class="btn" id="slipprint" type="button">🖨 系统打印</button></div><div class="actions prnrow"><button class="btn primary" id="slipusb" type="button">🧾 小票机打印</button><button class="btn primary" id="sliprm" type="button">📡 让店里平板打印</button><button class="btn" id="slipusbsw" type="button">🔄 换打印机</button><label class="prnw">纸宽 <select id="prnwsel" aria-label="小票纸宽"><option value="80">80mm</option><option value="58">58mm</option></select></label></div><p class="status" id="slipstat" role="status"></p><section class="box prnhost"><label class="hint ck"><input type="checkbox" class="prnhostck"> 这台平板接着小票机：别的手机点“📡 让店里平板打印”，就在这台打出来（网站要开着）</label><p class="hint prnhostst"></p></section></div>
 </div>
 
 <div class="finder" id="audp" hidden>
@@ -1860,12 +1883,12 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // 历史价格：同一个编码的所有图都算（价格一样也单独记一条），每条写日期时间
   function histOf(it) {
     const e0 = E(it), k = codeKey(e0.code || ''), its = [it];
-    if (k) for (const x of ITEMS) { if (x === it) continue; const ex = E(x), u = x.up ? UPL.get(x.id) || {} : {}; if (codeKey(ex.code) !== k || ex.pending) continue; if (ex.deleted && !u.merged) continue; its.push(x); }
+    if (k) for (const x of ITEMS) { if (x === it) continue; const ex = E(x), u = (x.up ? UPL.get(x.id) : EDITS.get(x.id)) || {}; if (codeKey(ex.code) !== k || ex.pending) continue; if (ex.deleted && !u.merged) continue; its.push(x); }
     const out = [];
     for (const x of its) {
       const ex = E(x), d = (x.up ? UPL.get(x.id) : EDITS.get(x.id)) || {}, ph = Array.isArray(d.ph) ? d.ph : [];
       const p0 = ph.length ? ph[0].from : ex.price, when = x.up ? upTime(x) : '';
-      const label = (x.up ? (d.merged ? '新上传（已二合一）' : x.asset ? '新上传' : '开单/入库时新建') : '图库原有') + (x === it ? '' : '·另一张图');
+      const label = (x.up ? (d.merged ? '新上传（已二合一）' : x.asset ? '新上传' : '开单/入库时新建') : d.merged ? '图库原有（已二合一）' : '图库原有') + (x === it ? '' : '·另一张图');
       out.push({ t: when || ex.date || '0000', day: when ? localDate(when) : (ex.date || '日期不明'), tm: when ? hhmm(when) : '', text: `${priceText(p0)}　${label}` });
       for (const h of ph) out.push({ t: h.at || h.d || '', day: h.at ? localDate(h.at) : (h.d || ''), tm: h.at ? hhmm(h.at) : '', text: `${priceText(h.from)} → ${priceText(h.to)}　${h.via || '改价'}` + (h.who && NICK[h.who] ? `（${NICK[h.who]}）` : '') + (x === it ? '' : '·另一张图') });
     }
@@ -2799,6 +2822,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (db && canWrite && !BLEDGER) watchPack();
     $('bakbtn').hidden = !(IS_OWNER && db) || BLEDGER; if (IS_OWNER) bakLabel();
     $('qrbtn').hidden = !db || BLEDGER;
+    $('plbtn').hidden = !(db && canWrite) || BLEDGER;
     $('apvbtn').hidden = !P('apv') || BLEDGER; if (BSHOP && IS_OWNER && db) watchCostQ();
     $('pplbtn').hidden = !(IS_OWNER && db) || BLEDGER; if (IS_OWNER && !BLEDGER) watchNick();
     document.body.classList.toggle('ledger', BLEDGER);
@@ -3959,6 +3983,72 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('bakbtn').addEventListener('click', openBak);
   $('abakbtn').addEventListener('click', openBak);
   $('bakback').addEventListener('click', closeBak);
+  // ---- 合并重复的款：编码一样 + 图片一样（把图缩小成 48×64 的灰度，去掉差得最多的三成——价格贴纸那块——剩下的几乎一样）----
+  const DUPS = { sig: new Map(), list: [] };
+  async function dupSig(it) {
+    const k = it.id + '|' + imgVer(it); if (DUPS.sig.has(k)) return DUPS.sig.get(k);
+    const bm = await createImageBitmap(await imageBlob(it)), c = document.createElement('canvas'); c.width = 48; c.height = 64;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0, 48, 64); const r = bm.height / Math.max(1, bm.width); try { bm.close(); } catch (e) {}
+    const p = g.getImageData(0, 0, 48, 64).data, o = new Float32Array(3072); for (let i = 0; i < 3072; i++) o[i] = p[i * 4] * 0.299 + p[i * 4 + 1] * 0.587 + p[i * 4 + 2] * 0.114;
+    const v = { s: o, r }; DUPS.sig.set(k, v); return v;
+  }
+  function dupSame(a, b) {
+    if (Math.abs(a.r - b.r) / Math.max(a.r, b.r) > 0.01) return false; // 同一张图重新传，长宽比例一样；比例不一样多半是另拍的
+    const d = new Float32Array(3072); for (let i = 0; i < 3072; i++) d[i] = Math.abs(a.s[i] - b.s[i]); d.sort();
+    let t = 0; const n = Math.floor(3072 * 0.7); for (let i = 0; i < n; i++) t += d[i]; return t / n <= 5;
+  }
+  const dupAge = (x) => (x.up ? '2|' + (upTime(x) || '') : '1|' + (E(x).date || '') + '|' + x.id); // 新上传的比图库原有的新；同一类按时间
+  async function dupFind() {
+    const st = (t) => { $('dupst').textContent = t; }; $('dupfind').disabled = true; $('dupall').hidden = true; $('duplist').textContent = '';
+    const groups = new Map();
+    for (const x of ITEMS) { if (!live(x) || (x.up && !x.asset)) continue; const k = codeKey(E(x).code); if (k.length < 3) continue; (groups.get(k) || groups.set(k, []).get(k)).push(x); }
+    const gs = [...groups.values()].filter((g) => g.length > 1); let n = 0; const out = [];
+    for (const g of gs) {
+      n++; if (n % 5 === 0) st(`正在比图 ${n}/${gs.length} 组…`);
+      const sg = []; for (const x of g) { try { sg.push([x, await dupSig(x)]); } catch (e) {} }
+      const par = sg.map((_, i) => i), f = (i) => (par[i] === i ? i : (par[i] = f(par[i])));
+      for (let i = 0; i < sg.length; i++) for (let j = i + 1; j < sg.length; j++) if (dupSame(sg[i][1], sg[j][1])) par[f(i)] = f(j);
+      const cl = new Map(); sg.forEach(([x], i) => { const r = f(i); (cl.get(r) || cl.set(r, []).get(r)).push(x); });
+      for (const c of cl.values()) if (c.length > 1) out.push(c.sort((a, b) => dupAge(b).localeCompare(dupAge(a))));
+    }
+    DUPS.list = out; $('dupfind').disabled = false; dupRender();
+    st(out.length ? `找到 ${out.length} 组重复的。看一下，没问题就点“全部合并”，或者一组一组合。` : '没有找到重复的款。');
+  }
+  function dupRender() {
+    const box = $('duplist'); box.textContent = '';
+    DUPS.list.forEach((c, gi) => {
+      const w = mk('div', 'dupg'), row = mk('div', 'dupr');
+      c.forEach((x, i) => { const e = E(x), cell = mk('div', 'dupc' + (i ? '' : ' keep')); const pv = ph(x, true); cell.appendChild(pv); cell.appendChild(mk('b', '', i ? '合进去' : '留这张')); cell.appendChild(mk('span', '', `${priceText(e.price)}　${x.up ? localDate(upTime(x) || '') || '新上传' : (e.date || '图库原有')}`)); row.appendChild(cell); });
+      const stk = c.slice(1).some((x) => E(x).stock !== null);
+      w.appendChild(mk('div', 'duph', `${E(c[0]).code}　${c.length} 张` + (stk ? '　⚠ 旧的有库存记录，先不合（要合请用详情页的“二合一”）' : '')));
+      w.appendChild(row);
+      if (!stk) { const b = mk('button', 'btn', '合并这一组'); b.type = 'button'; b.addEventListener('click', async () => { b.disabled = true; const ok = await dupMerge(c); if (ok) { DUPS.list.splice(DUPS.list.indexOf(c), 1); dupRender(); $('dupst').textContent = `合好了：${E(c[0]).code}。`; } else b.disabled = false; }); w.appendChild(b); }
+      box.appendChild(w);
+    });
+    $('dupall').hidden = !DUPS.list.some((c) => !c.slice(1).some((x) => E(x).stock !== null));
+  }
+  async function dupMerge(c) {
+    if (!db || !IS_OWNER) return false;
+    const keep = c[0], now = new Date().toISOString();
+    try {
+      // 最新那张没写价格的话，用旧的里面最新的一个价格
+      if (E(keep).price === 9999) { const pv = c.slice(1).map((x) => E(x).price).find((p) => p !== 9999 && p !== null && p !== undefined); if (pv !== undefined) {
+        if (keep.up) { const u = rvMark(keep.id, Object.assign({}, UPL.get(keep.id) || {}, { price: pv, at: now })); await db.collection('items').doc(keep.id).set(u); UPL.set(keep.id, u); }
+        else { const e = rvMark(keep.id, Object.assign({}, EDITS.get(keep.id) || {}, { price: pv, at: now })); await db.collection('edits').doc(keep.id).set(e); EDITS.set(keep.id, e); } } }
+      for (const o of c.slice(1)) {
+        if (o.up) { const u = Object.assign({}, UPL.get(o.id) || {}, { deleted: true, merged: keep.id, up_at: (UPL.get(o.id) || {}).up_at || upTime(o) || now, at: now }); await db.collection('items').doc(o.id).set(u); UPL.set(o.id, u); }
+        else { const e = Object.assign({}, EDITS.get(o.id) || {}, { deleted: true, merged: keep.id, at: now }); await db.collection('edits').doc(o.id).set(e); EDITS.set(o.id, e); }
+      }
+      logAct('二合一', keep, `合并重复：${c.length} 张合成一款`);
+      chips(); run(true); return true;
+    } catch (e) { $('dupst').textContent = '没合并成功，请检查网络后再试。'; return false; }
+  }
+  $('dupfind').addEventListener('click', () => dupFind().catch(() => { $('dupfind').disabled = false; $('dupst').textContent = '比图的时候出错了，再试一次。'; }));
+  $('dupall').addEventListener('click', async () => {
+    const todo = DUPS.list.filter((c) => !c.slice(1).some((x) => E(x).stock !== null)); let ok = 0; $('dupall').disabled = true;
+    for (const c of todo) { $('dupst').textContent = `正在合并 ${ok + 1}/${todo.length}…`; if (await dupMerge(c)) { ok++; DUPS.list.splice(DUPS.list.indexOf(c), 1); } else break; }
+    $('dupall').disabled = false; dupRender(); $('dupst').textContent = `合好了 ${ok} 组。` + (DUPS.list.length ? `还剩 ${DUPS.list.length} 组没合。` : '');
+  });
   $('bakdl').addEventListener('click', async () => {
     if (bakBusy) return; bakBusy = true;
     try { if (!(await prepBak())) return; await saveFile(`家有老墨备份-${BMODE || 'A'}-${today()}.json`, new Blob([bakText], { type: 'application/json' })); markBak(); bStat('备份下载好了，存好这个文件。'); }
@@ -4125,12 +4215,12 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     parts.push(new Uint8Array([0x1b, 0x64, 4, 0x1d, 0x56, 0x42, 0])); // 走纸、切纸（没有切刀的机器会忽略）
     return parts;
   }
-  async function prnSlip(S, st, ask) {
-    if (!S) return false;
+  async function prnSlip(S, st, ask) { if (!S) return false; return prnCanvas(() => slipCanvas(S, prnW()), st, ask); }
+  async function prnCanvas(mkCv, st, ask) {
     try {
       st.textContent = '正在连小票机…'; const P = await prnOpen(ask);
       st.textContent = '正在打印…';
-      for (const part of escposRaster(slipCanvas(S, prnW()))) for (let i = 0; i < part.length; i += 16384) await P.dev.transferOut(P.ep, part.subarray(i, i + 16384));
+      for (const part of escposRaster(mkCv())) for (let i = 0; i < part.length; i += 16384) await P.dev.transferOut(P.ep, part.subarray(i, i + 16384));
       st.textContent = '打好了。'; return true;
     } catch (e) {
       PRN.dev = null;
@@ -4140,7 +4230,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   function openSlip(S) {
     SLIP = S; const c = slipCanvas(S); $('slipimg').src = c.toDataURL('image/png'); $('slipstat').textContent = '';
-    $('slipp').hidden = false; document.body.style.overflow = 'hidden';
+    $('slipp').hidden = false; document.body.style.overflow = 'hidden'; prnHostUI();
   }
   function closeSlip() { $('slipp').hidden = true; if ($('sheet').hidden && $('rec').hidden && $('finder').hidden && $('accp').hidden && $('ord').hidden) document.body.style.overflow = ''; }
   $('slipback').addEventListener('click', closeSlip);
@@ -4154,6 +4244,79 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('oslip').addEventListener('click', () => { if (SLIP) openSlip(SLIP); });
   $('slipusb').addEventListener('click', () => prnSlip(SLIP, $('slipstat'), true));
   $('slipusbsw').addEventListener('click', () => prnPick($('slipstat')));
+  // ---- 打印货单：粘贴文字 → 每行右边两个方框 ----
+  function plLines(t) {
+    return String(t || '').split(/\r?\n/).map((l) => l.replace(/^\[\d{1,2}:\d{2}[^\]]*\]\s*[^:]{1,40}:\s*/, '').trim()).filter(Boolean); // 从 WhatsApp 复制会带“[14:02, 9/12/2026] 名字:”，去掉
+  }
+  function listCanvas(lines, W) {
+    W = W || prnW(); const big = W >= 500, fs = big ? 26 : 20, lh = Math.round(fs * 1.35), bx = big ? 34 : 26, gap = big ? 10 : 8, pad = big ? 14 : 10;
+    const tw = W - pad * 2 - bx * 2 - gap * 2, font = `600 ${fs}px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif`;
+    const mc = document.createElement('canvas').getContext('2d'); mc.font = font;
+    const wrap = (t) => { const out = []; let cur = ''; for (const ch of [...t]) { if (mc.measureText(cur + ch).width > tw && cur) { const sp = cur.lastIndexOf(' '); if (sp > cur.length * 0.5) { out.push(cur.slice(0, sp)); cur = cur.slice(sp + 1) + ch; } else { out.push(cur); cur = ch; } } else cur += ch; } if (cur) out.push(cur); return out; };
+    const rows = lines.map(wrap), H = pad + rows.reduce((t, r) => t + Math.max(r.length * lh, bx + 4) + gap * 2, 0) + pad + 40;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.strokeStyle = '#000'; g.font = font; g.textBaseline = 'top';
+    let y = pad;
+    rows.forEach((r, i) => {
+      const h = Math.max(r.length * lh, bx + 4);
+      r.forEach((t, j) => g.fillText(t, pad, y + j * lh + (lh - fs) / 2));
+      g.lineWidth = big ? 3 : 2; for (let k = 0; k < 2; k++) g.strokeRect(W - pad - bx * (2 - k) - gap * (1 - k), y + 1, bx, bx);
+      y += h + gap;
+      if (i < rows.length - 1) { g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(pad, y); g.lineTo(W - pad, y); g.stroke(); g.setLineDash([]); }
+      y += gap;
+    });
+    return c;
+  }
+  function plPreview() { const L = plLines($('plin').value); $('plh').textContent = L.length ? `预览（${L.length} 行）` : '预览'; if (L.length) $('plimg').src = listCanvas(L).toDataURL('image/png'); else $('plimg').removeAttribute('src'); }
+  function openPl() { $('plst').textContent = ''; plPreview(); prnHostUI(); $('plp').hidden = false; document.body.style.overflow = 'hidden'; }
+  function closePl() { $('plp').hidden = true; if ($('sheet').hidden && $('finder').hidden && $('ord').hidden) document.body.style.overflow = ''; }
+  $('plbtn').addEventListener('click', openPl); $('plback').addEventListener('click', closePl);
+  $('plin').addEventListener('input', () => { clearTimeout(openPl.t); openPl.t = setTimeout(plPreview, 300); });
+  $('plusb').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnCanvas(() => listCanvas(L), $('plst'), true); });
+  $('plsys').addEventListener('click', () => {
+    const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; }
+    let pa = $('printarea'); if (!pa) { pa = document.createElement('div'); pa.id = 'printarea'; document.body.appendChild(pa); }
+    pa.textContent = ''; const im = document.createElement('img'); im.alt = 'lista'; im.src = listCanvas(L, 576).toDataURL('image/png'); pa.appendChild(im); const go = () => { try { window.print(); } catch (e) {} }; if (im.complete) go(); else im.onload = go;
+  });
+  // ---- 用手机让店里平板打印：手机把要打的东西放进“打印队列”，开着网站、勾了“接打印”的平板收到就自己打 ----
+  const PQ = { unsub: null, busy: false, wl: null, done: new Set() };
+  const prnHostOn = () => { try { return localStorage.getItem('prnHost') === '1'; } catch (e) { return false; } };
+  function prnHostUI() { document.querySelectorAll('.prnhost').forEach((b) => { b.hidden = !navigator.usb || BLEDGER; b.querySelector('.prnhostck').checked = prnHostOn(); b.querySelector('.prnhostst').textContent = prnHostOn() ? (PQ.unsub ? '正在等别的手机发来要打印的…（这台的屏幕别关）' : '') : ''; }); }
+  function prnHostSt(t) { document.querySelectorAll('.prnhostst').forEach((e) => { e.textContent = t; }); }
+  async function prnHostStart() {
+    if (PQ.unsub || !db || !prnHostOn() || !navigator.usb) return;
+    try { if (navigator.wakeLock) PQ.wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+    PQ.unsub = db.collection('prq').onSnapshot((snap) => { prnHostRun(snap.docs).catch(() => {}); }, () => {});
+    prnHostUI();
+  }
+  function prnHostStop() { if (PQ.unsub) { PQ.unsub(); PQ.unsub = null; } try { if (PQ.wl) PQ.wl.release(); } catch (e) {} PQ.wl = null; prnHostUI(); }
+  async function prnHostRun(docs) {
+    if (PQ.busy) return; PQ.busy = true;
+    try {
+      for (const d of docs) {
+        const j = d.data() || {}; if (PQ.done.has(d.id) || j.err) continue; PQ.done.add(d.id);
+        if (Date.now() - Date.parse(j.at || 0) > 10 * 60000) { await db.collection('prq').doc(d.id).delete().catch(() => {}); continue; } // 十分钟前的不打了
+        const st = { set textContent(t) { prnHostSt(t); } };
+        const mk = j.kind === 'list' ? () => listCanvas(j.lines || []) : () => slipCanvas(j.S, prnW());
+        const ok = await prnCanvas(mk, st, false);
+        if (ok) { await db.collection('prq').doc(d.id).delete().catch(() => {}); prnHostSt(`打好了（${j.kind === 'list' ? '货单' : '小票'}，${hhmm(new Date().toISOString())}）。继续等下一张…`); }
+        else await db.collection('prq').doc(d.id).set(Object.assign({}, j, { err: '平板连不上小票机：在平板上点一次“🧾 小票机打印”选好小票机。' })).catch(() => {});
+      }
+    } finally { PQ.busy = false; }
+  }
+  document.addEventListener('change', (ev) => { if (!ev.target.classList || !ev.target.classList.contains('prnhostck')) return; try { localStorage.setItem('prnHost', ev.target.checked ? '1' : '0'); } catch (e) {} if (ev.target.checked) prnHostStart(); else prnHostStop(); prnHostUI(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && PQ.unsub && navigator.wakeLock && !PQ.wl) navigator.wakeLock.request('screen').then((w) => { PQ.wl = w; }).catch(() => {}); });
+  async function prnRemote(job, st) {
+    if (!db) { st.textContent = '要先登录。'; return; }
+    const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await db.collection('prq').doc(id).set(Object.assign({ at: new Date().toISOString(), by: ME || '' }, job)); } catch (e) { st.textContent = '没发出去，请检查网络（或没有权限）。'; return; }
+    st.textContent = '发给店里的平板了，等它打印…';
+    let off = null; const t = setTimeout(() => { if (off) off(); st.textContent = '平板没反应：确认店里平板开着网站，并且勾了“这台平板接着小票机”。'; db.collection('prq').doc(id).delete().catch(() => {}); }, 25000);
+    off = db.collection('prq').doc(id).onSnapshot((d) => { const j = d.exists ? d.data() : null; if (!d.exists) { clearTimeout(t); if (off) off(); st.textContent = '店里平板打好了 ✓'; } else if (j && j.err) { clearTimeout(t); if (off) off(); st.textContent = j.err; db.collection('prq').doc(id).delete().catch(() => {}); } });
+  }
+  setInterval(() => { if (prnHostOn() && db && !PQ.unsub && !BLEDGER) prnHostStart(); }, 4000); // 平板打开网站、登录好以后自动开始接打印
+  $('plrm').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnRemote({ kind: 'list', lines: L.slice(0, 300) }, $('plst')); });
+  $('sliprm').addEventListener('click', () => { if (SLIP) prnRemote({ kind: 'slip', S: SLIP }, $('slipstat')); });
   $('oprint').addEventListener('click', () => prnSlip(SLIP, $('oprst'), true));
   try { $('prnwsel').value = localStorage.getItem('prnW') === '58' ? '58' : '80'; } catch (e) {}
   $('prnwsel').addEventListener('change', () => { try { localStorage.setItem('prnW', $('prnwsel').value); } catch (e) {} });

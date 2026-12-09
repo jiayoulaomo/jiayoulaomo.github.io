@@ -113,6 +113,7 @@ insert into public.rules (ns, path, rd, wr) values
   ('shop', 'oshare', 'ordok', 'ordok'),
   ('shop', 'opend', 'ordok', 'ordok'),
   ('shop', 'opend/{self}', 'ord', 'ord'),
+  ('shop', 'prq', 'w', 'w'),
   ('ledger', '', 'ledger', 'ledger');
 
 -- 这一条路径，我能不能读（r）/写（w）
