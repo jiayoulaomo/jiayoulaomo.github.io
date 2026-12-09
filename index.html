@@ -845,7 +845,7 @@ body.scwon .sheet-bar{top:0}
 #scx{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:3;height:40px;padding:0 16px;border:0;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font:600 15px var(--font-body)}
 #scstat{font-size:15px;min-height:22px}#scstat.err{color:#ff9d94}
 .scbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#sccands{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}.sccand{flex:none;display:flex;align-items:center;gap:6px;height:60px;padding:4px 6px 4px 4px;border:1px solid #3a3f44;border-radius:12px;background:#1d2125}.sccand .sccv{display:flex;align-items:center;gap:8px;height:100%;border:0;background:none;color:#fff;font:600 14px var(--font-body);cursor:pointer;padding:0 4px 0 0}.sccand .scca{flex:none;height:40px;padding:0 12px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:700 13px var(--font-body);cursor:pointer}
+#sccands{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}.sccand{flex:none;display:flex;align-items:center;gap:6px;height:64px;padding:4px 6px 4px 4px;border:1px solid #3a3f44;border-radius:12px;background:#1d2125}.sccand .sccv{display:flex;align-items:center;gap:8px;height:100%;border:0;background:none;color:#fff;font:600 14px var(--font-body);cursor:pointer;padding:0 4px 0 0}.sccand .sccol{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}.sccand .sccp{font:700 13px var(--font-body);color:#8ee0b8;line-height:1}.sccand .scca{flex:none;height:34px;padding:0 12px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:700 13px var(--font-body);cursor:pointer}
 #scprev{position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px}#scprev[hidden]{display:none}.scpv{width:100%;max-width:460px;max-height:100%;overflow:auto;background:#1d2125;color:#fff;border-radius:16px;padding:10px;display:grid;gap:10px}.scpvimg .ph{width:100%;border-radius:10px}.scpvinfo{display:flex;justify-content:space-between;align-items:baseline;font:700 18px var(--font-body);padding:0 4px}.scpvinfo .p{color:#8ee0b8}.scpvbtns{display:flex;gap:8px}.scpvbtns .btn{flex:1;min-height:48px}#sccands .scth{flex:none;width:46px;height:46px;aspect-ratio:auto;overflow:hidden;border-radius:8px;background:#333;position:relative}#sccands .scth img{width:100%;height:100%;object-fit:cover}#sccands .scth *:not(img){display:none}
 .scau{display:flex;gap:5px;align-items:center;font-size:14px}
 #scerr{position:absolute;left:0;right:0;top:0;bottom:130px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;font-size:17px;line-height:1.6}
@@ -5684,7 +5684,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       const t = document.createElement('span'); t.textContent = e.code; bt.appendChild(t);
       bt.addEventListener('click', () => scPrev(x)); w.appendChild(bt);
       const ad = document.createElement('button'); ad.type = 'button'; ad.className = 'scca'; ad.textContent = '进单';
-      ad.addEventListener('click', () => { scAdd(e.code, true); b.hidden = true; b.textContent = ''; }); w.appendChild(ad);
+      ad.addEventListener('click', () => { scAdd(e.code, true); b.hidden = true; b.textContent = ''; });
+      const col = document.createElement('div'); col.className = 'sccol'; const pr = document.createElement('span'); pr.className = 'sccp'; pr.textContent = priceText(e.price); col.append(ad, pr); w.appendChild(col);
       b.appendChild(w);
     }
   }
