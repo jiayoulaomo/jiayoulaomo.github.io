@@ -826,7 +826,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 </style>
 <style>
 #scan{position:fixed;inset:0;z-index:999;background:#000;color:#fff;display:flex;flex-direction:column}
-#scv{flex:1;min-height:0;width:100%;object-fit:cover}
+#scv{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
 .scbox,#scw .scwaim{--ac:rgba(255,255,255,.95);position:absolute;pointer-events:none;border:0;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.32);
   background:linear-gradient(var(--ac),var(--ac)) left top/34px 5px,linear-gradient(var(--ac),var(--ac)) left top/5px 34px,linear-gradient(var(--ac),var(--ac)) right top/34px 5px,linear-gradient(var(--ac),var(--ac)) right top/5px 34px,linear-gradient(var(--ac),var(--ac)) left bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) left bottom/5px 34px,linear-gradient(var(--ac),var(--ac)) right bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) right bottom/5px 34px;background-repeat:no-repeat}
 .scbox{left:7%;right:7%;top:16%;height:38%}
@@ -845,7 +845,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 .scau{display:flex;gap:5px;align-items:center;font-size:14px}
 #scerr{position:absolute;left:0;right:0;top:0;bottom:130px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;font-size:17px;line-height:1.6}
 #scw{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;width:min(320px,calc(100vw - 24px));background:#15181b;color:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
-#scwv{display:block;width:100%;height:min(300px,42vh);object-fit:cover;background:#000}
+#scwv{display:block;width:100%;height:min(380px,48vh);object-fit:cover;background:#000}
 #scw .scwaim{left:9%;right:9%;top:24%;height:50%;border-radius:6px;background-size:26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px}
 #scw.shot #scwv,#scw.shot .scwaim{display:none}
 #scwx{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:600 18px/1 var(--font-body);cursor:pointer;padding:0}
@@ -5676,7 +5676,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     try {
       const vr = v.getBoundingClientRect(), br = box && !box.hidden ? box.getBoundingClientRect() : null;
       if (!VW || !VH || !vr.width || !br || !br.width) return full;
-      const k = Math.max(vr.width / VW, vr.height / VH), ox = (vr.width - VW * k) / 2, oy = (vr.height - VH * k) / 2;
+      const fit = getComputedStyle(v).objectFit, k = (fit === 'contain' ? Math.min : Math.max)(vr.width / VW, vr.height / VH), ox = (vr.width - VW * k) / 2, oy = (vr.height - VH * k) / 2;
       let x0 = (br.left - vr.left - ox) / k, y0 = (br.top - vr.top - oy) / k, x1 = (br.right - vr.left - ox) / k, y1 = (br.bottom - vr.top - oy) / k;
       const mx = (x1 - x0) * 0.08, my = (y1 - y0) * 0.12;
       x0 = Math.max(0, x0 - mx); y0 = Math.max(0, y0 - my); x1 = Math.min(VW, x1 + mx); y1 = Math.min(VH, y1 + my);
@@ -5691,7 +5691,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // 稳不稳：缩成 24×12 再比，手轻轻抖不算动
   function aimCoarse(a) { const o = new Float32Array(288); for (let y = 0; y < 48; y++) for (let x = 0; x < 96; x++) o[((y >> 2) * 24) + (x >> 2)] += a[y * 96 + x] / 16; return o; }
   // 有没有字：横着看，明暗跳变多的地方才像字（空墙、一片布不会读）
-  function aimText(a) { let n = 0; for (let y = 0; y < 48; y++) for (let x = 1; x < 96; x++) if (Math.abs(a[y * 96 + x] - a[y * 96 + x - 1]) > 20) n++; return n / (48 * 95) > 0.03; }
+  function aimText(a) { let n = 0; for (let y = 0; y < 48; y++) for (let x = 1; x < 96; x++) if (Math.abs(a[y * 96 + x] - a[y * 96 + x - 1]) > 16) n++; return n / (48 * 95) > 0.02; }
   function aimFrame(v, box) { return new Promise((res) => { const r = aimRect(v, box), c = document.createElement('canvas'); let k = Math.min(1, 1400 / Math.max(r.sw, r.sh || 1)); if (r.sw * k < 900) k = Math.min(2.5, 900 / Math.max(1, r.sw)); c.width = Math.max(1, Math.round(r.sw * k)); c.height = Math.max(1, Math.round(r.sh * k)); c.getContext('2d').drawImage(v, r.sx, r.sy, r.sw, r.sh, 0, 0, c.width, c.height); c.toBlob(res, 'image/jpeg', 0.9); }); }
   // 自动读的节奏：每 0.25 秒看一眼
   function aimAuto(o) {
@@ -5702,16 +5702,16 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       const sig = aimSig(v, box); if (!sig) return; const cs = aimCoarse(sig);
       const d = A.prev ? sigDiff(cs, A.prev) : 99; A.prev = cs;
       // 读到以后要真的移开（连着动、或框里没字了）才会再读，免得画面跳一下就重复加
-      if (d > 8) { A.stable = 0; A.fails = 0; A.next = 0; if (++A.mv >= 2) A.lock = false; box.classList.remove('ready'); return; }
+      if (d > 12) { A.stable = 0; A.fails = 0; A.next = 0; if (++A.mv >= 2) A.lock = false; box.classList.remove('ready'); return; }
       A.mv = 0; A.stable++;
       const tx = aimText(sig); A.nt = tx ? 0 : A.nt + 1; if (A.nt >= 2) A.lock = false;
       if (A.lock || !tx) { box.classList.remove('ready'); return; }
       box.classList.add('ready');
-      if (A.stable < 2 || Date.now() < A.next || !o.can()) return;
+      if (A.stable < 1 || Date.now() < A.next || !o.can()) return;
       A.busy = true; box.classList.add('busy');
-      let hit = false; try { hit = await o.read(await aimFrame(v, box)); } catch (e) {}
+      let hit = false; try { hit = await o.read(await aimFrame(v, A.fails % 2 ? null : box)); } catch (e) {} // 没读到的话，下一次换整个画面读（编码可能不在框里）
       A.busy = false; box.classList.remove('busy');
-      if (hit) { A.lock = true; A.fails = 0; box.classList.remove('ready'); } else { A.fails++; A.next = Date.now() + (A.fails < 3 ? 700 : 2500); }
+      if (hit) { A.lock = true; A.fails = 0; box.classList.remove('ready'); } else { A.fails++; A.next = Date.now() + (A.fails < 4 ? 400 : 2000); }
     };
     return A;
   }
@@ -6624,12 +6624,20 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     if (c === 'session_expired') return '登录过期了，刷新页面后再试。';
     return '这次识别出错了，可以再拍一次。';
   }
+  // 有的手机一打开镜头就是放大的：调回最小倍数；能持续对焦就开持续对焦
+  function camTune(st) {
+    try { const tr = st.getVideoTracks()[0], c = tr.getCapabilities ? tr.getCapabilities() : {}, adv = {};
+      if (c.zoom && typeof c.zoom.min === 'number') adv.zoom = c.zoom.min;
+      if (Array.isArray(c.focusMode) && c.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+      if (Object.keys(adv).length) tr.applyConstraints({ advanced: [adv] }).catch(() => {}); } catch (e) {}
+  }
   function camOpen() {
     return new Promise((res, rej) => {
       let done = false; const t = setTimeout(() => { done = true; rej({ name: 'Timeout' }); }, 15000);
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { clearTimeout(t); rej({ name: 'NoCameraAPI' }); return; }
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
-        .then((st) => { clearTimeout(t); if (done) st.getTracks().forEach((x) => x.stop()); else res(st); }, (e) => { clearTimeout(t); if (!done) rej(e); });
+      // 要 4:3（手机镜头本来的比例，画面最全），不要 16:9（会裁掉一圈，看起来像放大了）
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 }, aspectRatio: { ideal: 4 / 3 } }, audio: false })
+        .then((st) => { clearTimeout(t); if (done) { st.getTracks().forEach((x) => x.stop()); return; } camTune(st); res(st); }, (e) => { clearTimeout(t); if (!done) rej(e); });
     });
   }
   const SW = { stream: null, t: 0, prev: null, stable: 0, lastSig: null, busy: false, bar: false, lastAt: 0, hitAt: 0, det: null, ctl: null, wait: 0 };
@@ -6681,6 +6689,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     try {
       SW.stream = await camOpen();
       const v = $('scwv'); v.srcObject = SW.stream; await v.play();
+      const fitH = () => { if (v.videoWidth) v.style.height = Math.round(Math.min(innerHeight * 0.55, v.clientWidth * v.videoHeight / v.videoWidth)) + 'px'; }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
     } catch (e) {
       SW.stream = null; w.classList.add('shot'); $('scwshot').hidden = false; $('scwread').hidden = true;
       swStat('这里打不开实时摄像头（' + ((e && e.name) || '?') + '），\n点“拍一张”连着拍，拍完自动打开。'); return;
