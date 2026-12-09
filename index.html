@@ -392,7 +392,9 @@ body.editing.sheeton #ordbtn { display: none !important; }
 #qhist button { text-align: left; background: none; border: 0; padding: 11px 12px; font: 500 16px var(--font-body); color: var(--fg); border-radius: 8px; cursor: pointer; }
 #qhist button:hover { background: var(--bg); }
 #qhist .qhh { display: flex; justify-content: space-between; align-items: center; padding: 4px 12px 2px; font-size: 12px; color: var(--muted); }
-#qhist .qhh button { padding: 4px 6px; font-size: 12px; color: var(--muted); }
+#qhist .qhh button { padding: 6px 10px; font-size: 13px; color: var(--muted); }
+#qhist .qhb { display: flex; gap: 4px; }
+#qhist .qhb button:last-child { color: var(--fg); font-weight: 600; background: var(--soft); }
 .pop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.4); display: grid; place-items: center; padding: 16px; }
 .pop[hidden] { display: none; }
 .popc { background: var(--panel); color: var(--fg); border-radius: 14px; padding: 18px 16px 12px; width: min(340px, 100%); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
@@ -888,7 +890,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 #acctbtn.out { background: var(--brand) !important; color: var(--brand-fg) !important; }
 #q { background-color: var(--soft); border: 0; border-radius: 14px; min-height: 46px; font-size: 15px; }
 #q:focus { box-shadow: var(--ring); }
-#qmode, #clear { background: var(--soft); border: 0; border-radius: 12px; color: var(--fg); }
+#qmode, #clear, #qkb { background: var(--soft); border: 0; border-radius: 12px; color: var(--fg); }
+#qkb { font: 700 13px var(--font-body); padding: 0; width: 44px; flex: none; cursor: pointer; }
+#qkb[hidden] { display: none; }
 #qmode.on { background: var(--brand); color: var(--brand-fg); }
 .bar select { background-color: var(--soft); border-radius: 12px; font-weight: 600; }
 .chip { background: var(--soft); box-shadow: none; border: 0; font-weight: 600; color: var(--muted); padding: 8px 14px; }
@@ -934,7 +938,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="bar stick"><div class="bar-in">
   <div class="search">
     <button id="qmode" class="noi18n" type="button" title="点一下换成按价格搜"></button>
-    <input id="q" type="search" inputmode="search" autocomplete="off" placeholder="搜编码、牌子或款式，如 睡衣" aria-label="按编码、牌子或款式搜索">
+    <input id="q" type="search" inputmode="numeric" autocomplete="off" placeholder="搜编码、牌子或款式，如 睡衣" aria-label="按编码、牌子或款式搜索">
+    <button id="qkb" class="noi18n" type="button" title="换成字母键盘">ABC</button>
     <button id="clear" type="button">清空</button>
     <div id="qhist" hidden></div>
     <input id="file" type="file" accept="image/*" multiple hidden>
@@ -1490,8 +1495,13 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     QMODE = m; const b = $('qmode'), q = $('q'), pr = m === 'price';
     b.textContent = pr ? '$' : CODE_MARK; b.classList.toggle('on', pr); b.title = pr ? '点一下换回按编码搜' : '点一下换成按价格搜';
     q.placeholder = pr ? '输入价格，如 108' : '搜编码、牌子或款式，如 睡衣'; q.setAttribute('aria-label', pr ? '按价格搜索' : '按编码、牌子或款式搜索');
-    q.inputMode = pr ? 'numeric' : 'search'; q.value = ''; $('qhist').hidden = true; run(); q.focus();
+    QKB = 'num'; qkbSet(); $('qhist').hidden = true; run(); q.focus();
   }
+  // 键盘：默认数字键盘（大部分只输数字），点 ABC 换字母键盘，点 123 换回来；按价格搜只用数字
+  let QKB = 'num';
+  function qkbSet() { const q = $('q'), k = $('qkb'), pr = QMODE === 'price'; q.inputMode = pr || QKB === 'num' ? 'numeric' : 'search'; k.hidden = pr; k.textContent = QKB === 'num' ? 'ABC' : '123'; k.title = QKB === 'num' ? '换成字母键盘' : '换成数字键盘'; }
+  $('qkb').addEventListener('pointerdown', (ev) => ev.preventDefault());
+  $('qkb').addEventListener('click', () => { QKB = QKB === 'num' ? 'abc' : 'num'; qkbSet(); const q = $('q'); q.blur(); setTimeout(() => q.focus(), 60); });
   function run(keepScroll) {
     const raw = $('q').value.trim(); const q = norm(raw.replace(/9999/g, '')); const ql = raw.toLowerCase();
     const fn = FILTERS.find((f) => f[0] === filter)[2];
@@ -1577,6 +1587,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const purged = (x) => !x.up && !!(EDITS.get(x.id) || {}).purged;
   const gone = (x) => x.up ? !UPL.has(x.id) : purged(x);
   function rebuild() {
+    try { if (typeof visAutoSoon === 'function' && db) visAutoSoon(); } catch (e) {}
     const ups = [];
     for (const [id, u] of UPL) {
       if (!u.asset && !u.noimg && !u.th) continue;
@@ -6598,22 +6609,23 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
     fstat('正在按样子找相似款…（第一次要下载识图程序，大约 50MB，稍等）');
     try {
       await visLoad();
-      if (!VIDX.size) { fstat(found.length ? '找到了。' : '还没建“识图”。有改商品权限的人在这一页点“🧠 更新识图”建一次就能用。'); return; }
+      if (!VIDX.size) { fstat(found.length ? '找到了。' : '识图还在建：老板或店长的手机开着网站时，会在后台自动把图看一遍，好了就能用。'); return; }
       const q = window.VIS.q8(await window.VIS.embedBlob(img)); if (my !== frun) return;
       const top = visRank(q, 12).map((p) => p[0]).filter((x) => !found.includes(x));
       $('fsim').hidden = !top.length; $('fsimh').textContent = '样子最像的'; $('fsimn').textContent = '按颜色、图案、款式比出来的，越前面越像。'; fcards($('fsimg'), top);
       fstat(found.length ? '编码对上了，下面还有样子像的。' : top.length ? '下面是样子最像的几款。' : '没找到像的。');
     } catch (e) { if (my === frun) fstat('识图程序没下载成功，请检查网络后再试。'); }
   }
-  async function visUpdate() {
-    const st = (t) => { $('visst').textContent = t; }; $('visbtn').disabled = true;
+  async function visUpdate(auto) {
+    const st = (t) => { $('visst').textContent = t; }; $('visbtn').disabled = true; VISRUN = true;
     try {
-      st('正在下载识图程序（第一次大约 50MB）…'); await window.VIS.load(); await visLoad(true);
+      st(auto ? '后台自动识图中…' : '正在下载识图程序（第一次大约 50MB）…'); await window.VIS.load(); await visLoad(true);
       const todo = visTodo(); let done = 0, bad = 0, ids = [], vs = [];
       const flush = async () => { if (!ids.length) return; const all = new Int8Array(vs.reduce((t, v) => t + v.length, 0)); let o = 0; for (const v of vs) { all.set(v, o); o += v.length; } await db.collection('vidx').doc('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)).set({ ids, v: window.VIS.toB64(new Uint8Array(all.buffer)), at: new Date().toISOString() }); ids.forEach((k, i) => { const [id, ver] = k.split('|'); VIDX.set(id, { ver, v: vs[i] }); }); ids = []; vs = []; };
       for (const it of todo) {
         try { const v = window.VIS.q8(await window.VIS.embedBlob(await imageBlob(it))); ids.push(it.id + '|' + imgVer(it)); vs.push(v); } catch (e) { bad++; }
-        done++; if (done % 5 === 0) st(`正在看图 ${done}/${todo.length}…（可以放着，别关这一页）`);
+        done++; if (done % 5 === 0) st(`${auto ? '后台自动识图' : '正在看图'} ${done}/${todo.length}…（可以放着，别关这一页）`);
+        if (auto) { await new Promise((r) => setTimeout(r, 40)); while (document.hidden) await new Promise((r) => setTimeout(r, 2000)); } // 后台慢慢来，不卡手机；切到后台就先停
         if (ids.length >= 100) await flush();
       }
       await flush();
@@ -6627,10 +6639,18 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
       }
       st(`好了：看了 ${todo.length - bad} 张图` + (bad ? `（${bad} 张没打开）` : '') + (cats ? `，给 ${cats} 款新款自动分了类` : '') + '。现在拍衣服就能按样子找。');
     } catch (e) { st('识图程序没下载成功，请检查网络后再试。'); }
-    $('visbtn').disabled = false; visLabel();
+    VISRUN = false; $('visbtn').disabled = false; visLabel();
   }
+  // 自动识图：有改商品权限的设备打开网站后，在后台把还没看过的图（包括新上传的）自动看一遍，不用再点按钮
+  let VISRUN = false, visT = 0;
+  async function visAuto() {
+    if (VISRUN || BLEDGER || !db || !window.VIS || document.hidden || !visCan()) return;
+    try { await visLoad(true); } catch (e) { return; }
+    if (visTodo().length) await visUpdate(true);
+  }
+  const visAutoSoon = (ms) => { clearTimeout(visT); visT = setTimeout(() => visAuto().catch(() => {}), ms || 15000); };
   function visLabel() { if (!VIDX) { $('visbtn').textContent = '🧠 更新识图'; return; } const n = visTodo().length; $('visbtn').textContent = n ? `🧠 更新识图（${n} 款还没看过）` : '🧠 识图是最新的'; }
-  $('visbtn').addEventListener('click', visUpdate);
+  $('visbtn').addEventListener('click', () => visUpdate(false));
   async function findPhoto(file) {
     if (!file) return;
     if (fctl) fctl.abort(); fctl = new AbortController(); const sig = fctl.signal; const my = ++frun;
@@ -6814,11 +6834,12 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
   function qhShow() {
     clearTimeout(QH.bt); const box = $('qhist'); box.textContent = '';
     if (!QH.list.length || $('q').value.trim() || QMODE === 'price') { box.hidden = true; return; }
-    const h = mk('div', 'qhh'); h.appendChild(mk('span', '', '最近搜过')); const c = mk('button', '', '清除'); c.type = 'button'; c.addEventListener('pointerdown', (ev) => { ev.preventDefault(); QH.list = []; try { localStorage.removeItem('qhist'); } catch (e) {} box.hidden = true; }); h.appendChild(c); box.appendChild(h);
+    const h = mk('div', 'qhh'); h.appendChild(mk('span', '', '最近搜过')); const x = mk('button', '', '收起'); x.type = 'button'; x.addEventListener('pointerdown', (ev) => { ev.preventDefault(); box.hidden = true; }); const c = mk('button', '', '清除'); c.type = 'button'; c.addEventListener('pointerdown', (ev) => { ev.preventDefault(); QH.list = []; try { localStorage.removeItem('qhist'); } catch (e) {} box.hidden = true; }); const hb = mk('span', 'qhb'); hb.append(c, x); h.appendChild(hb); box.appendChild(h);
     for (const v of QH.list) { const b = mk('button', '', v); b.type = 'button'; b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); $('q').value = v; box.hidden = true; qhSave(v); run(); $('q').blur(); }); box.appendChild(b); }
     box.hidden = false;
   }
   $('q').addEventListener('focus', qhShow);
+  document.addEventListener('pointerdown', (ev) => { if (!$('qhist').hidden && !ev.target.closest('#qhist, #q')) $('qhist').hidden = true; });
   $('q').addEventListener('click', qhShow);
   $('q').addEventListener('blur', () => { QH.bt = setTimeout(() => { $('qhist').hidden = true; }, 150); qhSave($('q').value); });
   $('q').addEventListener('input', () => { clearTimeout(QH.t); if ($('q').value.trim()) { $('qhist').hidden = true; QH.t = setTimeout(() => qhSave($('q').value), 2500); } else qhShow(); });
