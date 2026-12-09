@@ -952,6 +952,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       <input id="falbin" type="file" accept="image/*" hidden>
     </div>
     <button class="btn primary" id="oscan" type="button" hidden style="width:100%;margin:10px 0">连拍开单（拍一张自动加进开单）</button>
+    <div class="visbox" id="visbox" hidden><button class="btn" id="visbtn" type="button">🧠 更新识图</button><p class="hint" id="visst" role="status"></p></div>
     <div id="scgun" hidden><div style="display:flex;gap:8px;margin:10px 0"><input id="scin" type="text" inputmode="none" autocomplete="off" autocapitalize="characters" placeholder="扫码枪扫这里，或输入编码按回车" style="flex:1;min-width:0;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:10px;background:transparent;color:inherit"><button class="btn" id="sckb" type="button">键盘</button><button class="btn" id="sctmp" type="button" hidden>当临时款</button><button class="btn primary" id="scgo" type="button">去开单</button></div><div id="scs" role="status" style="min-height:22px;margin-bottom:8px"></div></div>
     <div class="fshot" id="fshot" hidden><img id="fimg" alt="你拍的照片"><div class="ftext"><div id="fstat" role="status"></div><div id="fdesc"></div></div></div>
     <section class="fsec" id="fcodes" hidden><h2>编码对上的</h2><div class="grid mini" id="fcodeg"></div></section>
@@ -1297,6 +1298,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>window.APP_NS = "shop";</script>
 <script src="ocr.js?v=1"></script>
+<script src="vis.js?v=1"></script>
 <script src="supa.js?v=1"></script>
 <script>
 (function () {
@@ -6332,6 +6334,56 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
     return exact.concat(part).slice(0, 24);
   }
   function showCodes(its, label) { $('fcodes').hidden = !its.length; $('fcodes').querySelector('h2').textContent = label; fcards($('fcodeg'), its); }
+  // ---- 按样子找衣服 + 自动分类（本机识图，见 vis.js） ----
+  let VIDX = null; // Map id -> {ver, v: Int8Array}
+  const visCan = () => { try { return typeof P === 'function' ? P('edit') : IS_OWNER; } catch (e) { return IS_OWNER; } };
+  function imgVer(it) { const o = ovImg(it); return o ? o.asset : it.up ? (it.asset || '') : 'base'; }
+  async function visLoad(force) {
+    if (VIDX && !force) return VIDX;
+    const m = await readCol('vidx'), out = new Map();
+    const docs = [...m.entries()].filter(([k]) => k !== 'meta').sort((a, b) => String(a[1].at || '').localeCompare(String(b[1].at || '')));
+    for (const [, d] of docs) { if (!Array.isArray(d.ids) || !d.v) continue; const all = window.VIS.fromB64(d.v), dim = all.length / d.ids.length; d.ids.forEach((k, i) => { const [id, ver] = String(k).split('|'); out.set(id, { ver: ver || '', v: all.subarray(i * dim, (i + 1) * dim) }); }); }
+    VIDX = out; return out;
+  }
+  const visTodo = () => ITEMS.filter((x) => live(x) && !(x.up && !x.asset) && !(VIDX && VIDX.get(x.id) && VIDX.get(x.id).ver === imgVer(x)));
+  function visRank(q, k) { const r = []; for (const it of ITEMS) { if (!live(it)) continue; const e = VIDX.get(it.id); if (!e || e.ver !== imgVer(it)) continue; let d = 0; const v = e.v; for (let i = 0; i < v.length; i++) d += q[i] * v[i]; r.push([it, d]); } return r.sort((a, b) => b[1] - a[1]).slice(0, k); }
+  async function visSearch(img, my, found) {
+    fstat('正在按样子找相似款…（第一次要下载识图程序，大约 50MB，稍等）');
+    try {
+      await visLoad();
+      if (!VIDX.size) { fstat(found.length ? '找到了。' : '还没建“识图”。有改商品权限的人在这一页点“🧠 更新识图”建一次就能用。'); return; }
+      const q = window.VIS.q8(await window.VIS.embedBlob(img)); if (my !== frun) return;
+      const top = visRank(q, 12).map((p) => p[0]).filter((x) => !found.includes(x));
+      $('fsim').hidden = !top.length; $('fsimh').textContent = '样子最像的'; $('fsimn').textContent = '按颜色、图案、款式比出来的，越前面越像。'; fcards($('fsimg'), top);
+      fstat(found.length ? '编码对上了，下面还有样子像的。' : top.length ? '下面是样子最像的几款。' : '没找到像的。');
+    } catch (e) { if (my === frun) fstat('识图程序没下载成功，请检查网络后再试。'); }
+  }
+  async function visUpdate() {
+    const st = (t) => { $('visst').textContent = t; }; $('visbtn').disabled = true;
+    try {
+      st('正在下载识图程序（第一次大约 50MB）…'); await window.VIS.load(); await visLoad(true);
+      const todo = visTodo(); let done = 0, bad = 0, ids = [], vs = [];
+      const flush = async () => { if (!ids.length) return; const all = new Int8Array(vs.reduce((t, v) => t + v.length, 0)); let o = 0; for (const v of vs) { all.set(v, o); o += v.length; } await db.collection('vidx').doc('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)).set({ ids, v: window.VIS.toB64(new Uint8Array(all.buffer)), at: new Date().toISOString() }); ids.forEach((k, i) => { const [id, ver] = k.split('|'); VIDX.set(id, { ver, v: vs[i] }); }); ids = []; vs = []; };
+      for (const it of todo) {
+        try { const v = window.VIS.q8(await window.VIS.embedBlob(await imageBlob(it))); ids.push(it.id + '|' + imgVer(it)); vs.push(v); } catch (e) { bad++; }
+        done++; if (done % 5 === 0) st(`正在看图 ${done}/${todo.length}…（可以放着，别关这一页）`);
+        if (ids.length >= 100) await flush();
+      }
+      await flush();
+      // 自动分类：没分类的新款，看样子最像的几款是什么类
+      let cats = 0;
+      for (const it of ITEMS) {
+        if (!it.up || !live(it) || catOf(it)) continue; const e = VIDX.get(it.id); if (!e) continue;
+        const vote = new Map(); for (const [x, d] of visRank(e.v, 10)) { if (x === it) continue; const c = catOf(x); if (c) vote.set(c, (vote.get(c) || 0) + d); }
+        const best = [...vote.entries()].sort((a, b) => b[1] - a[1])[0]; if (!best) continue;
+        try { await db.collection('items').doc(it.id).set(Object.assign({}, UPL.get(it.id) || {}, { cat: best[0] })); cats++; } catch (er) {}
+      }
+      st(`好了：看了 ${todo.length - bad} 张图` + (bad ? `（${bad} 张没打开）` : '') + (cats ? `，给 ${cats} 款新款自动分了类` : '') + '。现在拍衣服就能按样子找。');
+    } catch (e) { st('识图程序没下载成功，请检查网络后再试。'); }
+    $('visbtn').disabled = false; visLabel();
+  }
+  function visLabel() { if (!VIDX) { $('visbtn').textContent = '🧠 更新识图'; return; } const n = visTodo().length; $('visbtn').textContent = n ? `🧠 更新识图（${n} 款还没看过）` : '🧠 识图是最新的'; }
+  $('visbtn').addEventListener('click', visUpdate);
   async function findPhoto(file) {
     if (!file) return;
     if (fctl) fctl.abort(); fctl = new AbortController(); const sig = fctl.signal; const my = ++frun;
@@ -6354,7 +6406,7 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
 1. codes：照片上能看到的商品编码或款号（吊牌、标签、海报上印的字母数字编号，例如 "TC300R"、"#8335"、"J601R-2"），原样抄写，放进数组；条形码下面的一长串数字不算；没有就写 []。
 2. desc：用几个中文词描述照片里的衣服，用空格隔开，顺序是：品类 颜色 图案或特点，例如 "睡衣套装 粉色 小熊印花"、"阔腿运动裤 灰色 白色抽绳"、"可穿毛毯连帽卫衣 蓝色 史迪仔Stitch"。品类尽量从这个列表里选：${VOCAB}。照片里只有吊牌、看不到衣服时写 ""。
 只回复一个 JSON 对象，例如：{"codes":["TC300R"],"desc":"运动束脚裤 灰色 加绒"}`, { images: [img], modelTier: 'quick', signal: sig });
-    } catch (err) { if (my === frun && err.code !== 'cancelled') fstat(sampleErr(err)); return; }
+    } catch (err) { if (my === frun && err.code !== 'cancelled') { if (window.VIS && !BLEDGER) { await visSearch(img, my, found); return; } fstat(sampleErr(err)); } return; }
     if (my !== frun) return;
     let codes = Array.isArray(r1 && r1.codes) ? r1.codes.map(String).slice(0, 6) : [];
     if (sample && sample.local) codes = codes.filter((c) => codeMatches([c]).length).slice(0, 4);
@@ -6363,6 +6415,7 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
     const byCode = codeMatches(codes);
     for (const x of byCode) if (!found.includes(x)) found.push(x);
     showCodes(found, '编码对上的');
+    if (!desc && window.VIS && !BLEDGER) { await visSearch(img, my, found); return; }
     if (!desc) { fstat(found.length ? '找到了。' : '照片上没读到能对上的编码。可以再拍清楚一点，或者直接拍衣服找相似款。'); return; }
     // 3) local ranking by description
     const pool = ITEMS.filter((x) => live(x) && descOf(x));
@@ -6481,7 +6534,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     w.addEventListener('pointermove', (ev) => { if (!p || ev.pointerId !== p.id) return; const x = Math.max(4, Math.min(innerWidth - w.offsetWidth - 4, ev.clientX - p.dx)), y = Math.max(4, Math.min(innerHeight - w.offsetHeight - 4, ev.clientY - p.dy)); w.style.left = x + 'px'; w.style.top = y + 'px'; w.style.bottom = 'auto'; });
     const up = () => { p = null; }; w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up);
   }
-  function openFinder() { allowUI(); try { $('oscan').hidden = !(P('ord') || P('ordok')); $('scgun').hidden = true; } catch (e) {} $('finder').hidden = false; document.body.style.overflow = 'hidden'; }
+  function openFinder() { allowUI(); try { $('oscan').hidden = !(P('ord') || P('ordok')); $('scgun').hidden = true; } catch (e) {} try { $('visbox').hidden = !(db && window.VIS && visCan()); if (!$('visbox').hidden) visLoad().then(visLabel).catch(() => {}); } catch (e) {} $('finder').hidden = false; document.body.style.overflow = 'hidden'; }
   function closeFinder() { if (fctl) fctl.abort(); frun++; $('finder').hidden = true; if ($('sheet').hidden && $('rec').hidden) document.body.style.overflow = ''; }
   $('find').addEventListener('click', openFinder);
   $('fback').addEventListener('click', closeFinder);

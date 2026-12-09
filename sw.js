@@ -1,7 +1,7 @@
 // 离线缓存：图库原图、上传的照片、识别程序存在手机里；网页本身优先拿最新的
 const V = 'v1';
 const IMG = 'imgs-v1', BLOBS = 'blobs-v1', LIB = 'lib-v1', SHELL = 'shell-' + V;
-const SHELL_FILES = ['./', 'index.html', 'ledger.html', 'config.js', 'supa.js', 'ocr.js', 'acct.js', 'app.js', 'i18n.js', 'i18n-es.js', 'data.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const SHELL_FILES = ['./', 'index.html', 'ledger.html', 'config.js', 'supa.js', 'ocr.js', 'vis.js', 'acct.js', 'app.js', 'i18n.js', 'i18n-es.js', 'data.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
   for (const f of SHELL_FILES) { try { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) await c.put(new URL(f, self.location.href).href, r); } catch (er) {} }
@@ -14,7 +14,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 const isBlob = (u) => /\/storage\/v1\/object\/public\/assets\//.test(u.pathname);
 const isSprite = (u) => u.origin === self.location.origin && /\/s\/\d+\.jpg$/.test(u.pathname);
 const isModel = (u) => u.origin === self.location.origin && /\/models\//.test(u.pathname);
-const isLib = (u) => /cdn\.jsdelivr\.net|unpkg\.com|tessdata|projectnaptha/.test(u.host + u.pathname) || /fonts\.(googleapis|gstatic)\.com/.test(u.host);
+const isLib = (u) => /cdn\.jsdelivr\.net|unpkg\.com|tessdata|projectnaptha|huggingface\.co|hf\.co/.test(u.host + u.pathname) || /fonts\.(googleapis|gstatic)\.com/.test(u.host);
 async function cacheFirst(cname, req, url, cors) {
   const c = await caches.open(cname), hit = await c.match(url);
   if (hit) return hit;
