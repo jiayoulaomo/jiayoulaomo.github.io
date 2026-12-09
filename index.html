@@ -827,6 +827,9 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 <style>
 #scan{position:fixed;inset:0;z-index:999;background:#000;color:#fff;display:flex;flex-direction:column}
 #scv{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+body.scwon{padding-top:var(--scwh,0px)}
+body.scwon .sheet,body.scwon .finder{padding-top:var(--scwh,0px)}
+body.scwon .sheet-bar{top:0}
 .scbox,#scw .scwaim{--ac:rgba(255,255,255,.95);position:absolute;pointer-events:none;border:0;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.32);
   background:linear-gradient(var(--ac),var(--ac)) left top/34px 5px,linear-gradient(var(--ac),var(--ac)) left top/5px 34px,linear-gradient(var(--ac),var(--ac)) right top/34px 5px,linear-gradient(var(--ac),var(--ac)) right top/5px 34px,linear-gradient(var(--ac),var(--ac)) left bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) left bottom/5px 34px,linear-gradient(var(--ac),var(--ac)) right bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) right bottom/5px 34px;background-repeat:no-repeat}
 .scbox{left:7%;right:7%;top:16%;height:38%}
@@ -845,8 +848,8 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 #sccands{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}#sccands button{flex:none;display:flex;align-items:center;gap:8px;height:56px;padding:4px 12px 4px 4px;border:1px solid #3a3f44;border-radius:12px;background:#1d2125;color:#fff;font:600 14px var(--font-body);cursor:pointer}#sccands .scth{flex:none;width:46px;height:46px;aspect-ratio:auto;overflow:hidden;border-radius:8px;background:#333;position:relative}#sccands .scth img{width:100%;height:100%;object-fit:cover}#sccands .scth *:not(img){display:none}
 .scau{display:flex;gap:5px;align-items:center;font-size:14px}
 #scerr{position:absolute;left:0;right:0;top:0;bottom:130px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;font-size:17px;line-height:1.6}
-#scw{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;width:min(320px,calc(100vw - 24px));background:#15181b;color:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
-#scwv{display:block;width:100%;height:min(380px,48vh);object-fit:cover;background:#000}
+#scw{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:45;width:auto;max-width:560px;margin:0 auto;background:#15181b;color:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
+#scwv{display:block;width:100%;height:min(300px,32vh);object-fit:cover;background:#000}
 #scw .scwaim{left:9%;right:9%;top:24%;height:50%;border-radius:6px;background-size:26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px}
 #scw.shot #scwv,#scw.shot .scwaim{display:none}
 #scwx{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:600 18px/1 var(--font-body);cursor:pointer;padding:0}
@@ -6740,12 +6743,12 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     await SWA.tick();
   }
   async function swOpen() {
-    closeFinder(); const w = $('scw'); w.hidden = false; w.classList.remove('shot'); $('scwb2').textContent = ''; SW.prev = SW.lastSig = null; SW.stable = 0; SW.wait = 0;
+    closeFinder(); const w = $('scw'); w.style.left = w.style.top = w.style.right = w.style.width = ''; w.hidden = false; w.classList.remove('shot'); swDock(); $('scwb2').textContent = ''; SW.prev = SW.lastSig = null; SW.stable = 0; SW.wait = 0;
     $('scwshot').hidden = true; $('scwread').hidden = false; allowUI(); swStat('正在打开摄像头…');
     try {
       SW.stream = await camOpen();
       const v = $('scwv'); v.srcObject = SW.stream; await v.play();
-      const fitH = () => { if (v.videoWidth) v.style.height = Math.round(Math.min(innerHeight * 0.55, v.clientWidth * v.videoHeight / v.videoWidth)) + 'px'; }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
+      const fitH = () => { if (v.videoWidth) v.style.height = Math.round(Math.min(innerHeight * 0.32, 300, v.clientWidth * v.videoHeight / v.videoWidth)) + 'px'; swDock(); }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
     } catch (e) {
       SW.stream = null; w.classList.add('shot'); $('scwshot').hidden = false; $('scwread').hidden = true;
       swStat('这里打不开实时摄像头（' + ((e && e.name) || '?') + '），\n点“拍一张”连着拍，拍完自动打开。'); return;
@@ -6754,7 +6757,10 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     SWA.reset(); ocrWarm(); clearInterval(SW.t); SW.t = setInterval(swTick, 250);
     swStat(sample && !aiOff ? '对准衣服编码，框变绿后停一下\n就会自动打开那一款' : (SW.det ? '对准条码自动打开；\n印的编码要先允许 Claude' : '印的编码要先允许 Claude'), sample && !aiOff ? '' : 'err');
   }
-  function swClose() { clearInterval(SW.t); SW.t = 0; if (SW.ctl) SW.ctl.abort(); if (SW.stream) SW.stream.getTracks().forEach((t) => t.stop()); SW.stream = null; $('scwv').srcObject = null; $('scw').hidden = true; }
+  // 扫描窗固定在最上面；下面的页面让出它的高度
+  function swDock() { const w = $('scw'); if (w.hidden) { document.body.classList.remove('scwon'); return; } document.body.style.setProperty('--scwh', (w.getBoundingClientRect().bottom + 6) + 'px'); document.body.classList.add('scwon'); }
+  try { new ResizeObserver(() => swDock()).observe($('scw')); } catch (e) {}
+  function swClose() { document.body.classList.remove('scwon'); clearInterval(SW.t); SW.t = 0; if (SW.ctl) SW.ctl.abort(); if (SW.stream) SW.stream.getTracks().forEach((t) => t.stop()); SW.stream = null; $('scwv').srcObject = null; $('scw').hidden = true; }
   $('fscan').addEventListener('click', swOpen);
   $('scwallow').addEventListener('click', () => claudeAllow((t, bad) => swStat(t, bad ? 'err' : 'ok')).then((ok) => { if (ok && SW.stream) swStat('对准衣服编码，框变绿后停一下\n就会自动打开那一款'); }));
   $('scwx').addEventListener('click', swClose);
@@ -6767,8 +6773,8 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
   });
   { // 小窗可以拖到别的地方
     const w = $('scw'); let p = null;
-    w.addEventListener('pointerdown', (ev) => { if (ev.target.closest('button')) return; const r = w.getBoundingClientRect(); p = { id: ev.pointerId, dx: ev.clientX - r.left, dy: ev.clientY - r.top }; try { w.setPointerCapture(ev.pointerId); } catch (e) {} });
-    w.addEventListener('pointermove', (ev) => { if (!p || ev.pointerId !== p.id) return; const x = Math.max(4, Math.min(innerWidth - w.offsetWidth - 4, ev.clientX - p.dx)), y = Math.max(4, Math.min(innerHeight - w.offsetHeight - 4, ev.clientY - p.dy)); w.style.left = x + 'px'; w.style.top = y + 'px'; w.style.bottom = 'auto'; });
+    w.addEventListener('pointerdown', (ev) => { if (ev.target.closest('button')) return; const r = w.getBoundingClientRect(); w.style.width = r.width + 'px'; p = { id: ev.pointerId, dx: ev.clientX - r.left, dy: ev.clientY - r.top }; try { w.setPointerCapture(ev.pointerId); } catch (e) {} });
+    w.addEventListener('pointermove', (ev) => { if (!p || ev.pointerId !== p.id) return; const x = Math.max(4, Math.min(innerWidth - w.offsetWidth - 4, ev.clientX - p.dx)), y = Math.max(4, Math.min(innerHeight - w.offsetHeight - 4, ev.clientY - p.dy)); w.style.left = x + 'px'; w.style.top = y + 'px'; w.style.right = 'auto'; swDock(); w.style.bottom = 'auto'; });
     const up = () => { p = null; }; w.addEventListener('pointerup', up); w.addEventListener('pointercancel', up);
   }
   function openFinder() { allowUI(); try { $('oscan').hidden = !(P('ord') || P('ordok')); $('scgun').hidden = true; } catch (e) {} try { $('visbox').hidden = !(db && window.VIS && visCan()); if (!$('visbox').hidden) visLoad().then(visLabel).catch(() => {}); } catch (e) {} $('finder').hidden = false; document.body.style.overflow = 'hidden'; }
