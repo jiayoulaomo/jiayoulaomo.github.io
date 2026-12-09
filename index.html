@@ -5259,6 +5259,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   // 被“二合一/合并重复”合掉的款 → 换成留下的那一款（单子里早就加进去的行，出库记到留下的那款上）
   function liveId(id) { let x = id; for (let n = 0; n < 5; n++) { const d = UPL.get(x) || EDITS.get(x); if (d && d.deleted && d.merged && BYID.get(d.merged)) x = d.merged; else break; } return x; }
+  const bareLn = (l) => !l.item && !String(l.code || '').trim() && !l.asset; // 没编码也没图片：只记钱和件数，不建款、不动库存
   async function resolveItem(ln, mustRv) {
     if (ln.item && BYID.get(ln.item)) { ln.item = liveId(ln.item); return ln.item; }
     const nk = norm(ln.code || '');
@@ -5507,7 +5508,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     D.lines.forEach((ln, i) => {
       const li = mk('li', 'oline ordl'); li.dataset.k = ln.k;
       const folded = ordCol.has(ln.k) || (!!ln.fold && !ordOpen.has(ln.k)); if (folded) li.classList.add('col');
-      const it = lineHead(li, ln, D.lines, i, (soft) => { saveOrd(); if (!soft) { renderOrd(); renderOres(); renderTabs(); } }, '新款，出库时建到图库，等老板审批。', '编码（没有就点左边加图片）');
+      const it = lineHead(li, ln, D.lines, i, (soft) => { saveOrd(); if (!soft) { renderOrd(); renderOres(); renderTabs(); } }, '新款，出库时建到图库，等老板审批。没编码也没图片的只记账。', '编码（可不填）');
       // 第一排：拖动手柄 + 编号 + 收起；删除按钮放在这一款的最下面左边
       const hd = mk('div', 'ohd'), tools = mk('div', 'otools');
       const cdEl = li.querySelector('.cd, .ci'), x = li.querySelector('.x'), m3 = li.querySelector('.meta3');
@@ -5598,6 +5599,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     try {
       for (const l of lines) {
         if (l.done) continue;
+        if (bareLn(l)) { l.done = true; continue; }
         const id = await resolveItem(l, true);
         await pushMove(id, { id: newMoveId(), t: 'out', q: l.q, d, n: P.note ? P.note + ' · ' + tag : tag, at: new Date().toISOString(), who: P.who || '', loc: '本店', ord: oid });
         l.done = true; await ohPut(oid, Object.assign({}, P, { lines })); // 记下做到哪一款，失败重试不会重复出库
@@ -5670,7 +5672,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const D = curDraft(), lines = D.lines;
     if (!lines.length) { ostat('这一单是空的。', true); return; }
     const zero = lines.find((l) => !(l.q > 0)); if (zero) { ostat(`${zero.code || '有一行'} 还没填件数。`, true); return; }
-    if (lines.some((l) => !l.item && !l.code && !l.asset)) { ostat('新衣服那一行要填编码，或者点左边加一张图片。', true); return; }
     const gone = lines.find((l) => l.item && !BYID.get(l.item)); if (gone) { ostat(`${gone.code} 在图库里找不到了，请删掉这一行重新加。`, true); return; }
     const d = (D.queued && D.queued.d) || today(), note = $('onote').value.trim().slice(0, 80);
     let money = null;
@@ -5702,11 +5703,12 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       DR.list = DR.list.filter((x) => x.id !== D.id); DR.cur = DR.list.length ? DR.list[0].id : ''; saveOrd(); ordBusy = false; $('ook').disabled = false; loadDraft();
       ostat(`已提交：${lines.length} 款、共 ${pcs} 件。等有“确认出库”权限的人确认后才出库。`); return;
     }
-    const newOnes = lines.filter((l) => !l.item).length, newNoPic = lines.filter((l) => !l.item && !l.asset).length;
+    const newOnes = lines.filter((l) => !l.item && !bareLn(l)).length, newNoPic = lines.filter((l) => !l.item && !l.asset && !bareLn(l)).length;
     let done = 0;
     try {
       for (const l of lines) {
         ostat(`正在出库 ${done + 1}/${lines.length}…`);
+        if (bareLn(l)) { l.done = true; done++; continue; }
         const id = await resolveItem(l, true); saveOrd();
         await pushMove(id, { id: newMoveId(), t: 'out', q: l.q, d, n: note ? note + ' · ' + tag : tag, at: new Date().toISOString(), who: WHO, loc: '本店', ord: oid });
         l.done = true; done++;
