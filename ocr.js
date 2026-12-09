@@ -134,7 +134,7 @@
     boxes.sort((a, b) => Math.round(a[1] / 10) - Math.round(b[1] / 10) || a[0] - b[0]);
     return boxes;
   }
-  async function ppRec(P, src, b) {
+  async function ppRec(P, src, b, allow) {
     const x0 = Math.round(b[0]), y0 = Math.round(b[1]), cw = Math.round(b[2]) - x0, ch = Math.round(b[3]) - y0;
     if (cw < 2 || ch < 2) return null;
     const rot = ch > cw * 1.5, ow = rot ? ch : cw, oh = rot ? cw : ch;
@@ -144,27 +144,32 @@
     const px = g.getImageData(0, 0, tw, 48).data, n = tw * 48, x = new Float32Array(3 * n);
     for (let i = 0; i < n; i++) { x[i] = px[i * 4 + 2] / 127.5 - 1; x[n + i] = px[i * 4 + 1] / 127.5 - 1; x[2 * n + i] = px[i * 4] / 127.5 - 1; }
     const o = (await P.rec.run({ [P.rec.inputNames[0]]: new P.ort.Tensor('float32', x, [1, 3, 48, tw]) }))[P.rec.outputNames[0]];
-    const T = o.dims[1], C = o.dims[2], d = o.data; let prev = -1, t = '', ps = 0, pn = 0;
+    const T = o.dims[1], C = o.dims[2], d = o.data; let prev = -1, t = '', ps = 0, pn = 0, prevN = -1, tn = '';
+    const ok = allow ? (P.allow && P.allow.s === allow ? P.allow.ix : (P.allow = { s: allow, ix: [0].concat(P.ch.map((c, j) => (j && c && allow.includes(c) ? j : -1)).filter((j) => j > 0)) }).ix) : null;
     for (let i = 0; i < T; i++) {
       let bk = 0, bv = -1; for (let j = 0; j < C; j++) { const v = d[i * C + j]; if (v > bv) { bv = v; bk = j; } }
       if (bk !== prev && bk !== 0) { t += P.ch[bk] || ''; ps += bv; pn++; }
       prev = bk;
+      // 只准出现这些字（比如手写单只有数字和 x）：同一次识别里挑这些字中最像的
+      if (ok) { let nk = 0, nv = -1; for (const j of ok) { const v = d[i * C + j]; if (v > nv) { nv = v; nk = j; } } if (nk !== prevN && nk !== 0) tn += P.ch[nk] || ''; prevN = nk; }
     }
-    return { t, c: pn ? ps / pn : 0 };
+    return { t: ok ? tn : t, c: pn ? ps / pn : 0, raw: t };
   }
-  async function ppWords(img, signal, quick, dmax) {
+  async function ppWords(img, signal, quick, dmax, allow) {
     const P = await pp(); const bm = await createImageBitmap(img);
     const big = Math.max(bm.width, bm.height), k = big > 1600 ? 1600 / big : 1;
     const src = cv(Math.round(bm.width * k), Math.round(bm.height * k)); src.getContext('2d').drawImage(bm, 0, 0, src.width, src.height); try { bm.close(); } catch (e) {}
     let boxes = await ppDet(P, src, dmax);
     if (boxes.length > (quick ? 30 : 60)) { const keep = new Set(boxes.slice().sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1])).slice(0, quick ? 30 : 60)); boxes = boxes.filter((b) => keep.has(b)); }
-    const ws = [];
+    const ws = [], rws = [];
     for (const b of boxes) {
       if (signal && signal.aborted) throw { code: 'cancelled' };
-      const r = await ppRec(P, src, b); if (!r || !r.t.trim()) continue;
-      const t = r.t, L = Math.max(1, t.length), h = b[3] - b[1]; let pos = 0;
-      for (const part of t.split(/\s+/).filter(Boolean)) { const i = t.indexOf(part, pos); pos = i + part.length; ws.push({ text: part, conf: r.c * 100, h, x: b[0] + (b[2] - b[0]) * i / L, y: b[1] }); }
+      const r = await ppRec(P, src, b, allow); if (!r || !r.t.trim()) continue;
+      const t = r.t, h = b[3] - b[1];
+      const cut = (t, arr) => { const L = Math.max(1, t.length); let pos = 0; for (const part of t.split(/\s+/).filter(Boolean)) { const i = t.indexOf(part, pos); pos = i + part.length; arr.push({ text: part, conf: r.c * 100, h, x: b[0] + (b[2] - b[0]) * i / L, y: b[1], w: (b[2] - b[0]) * part.length / L, raw: r.raw }); } };
+      cut(t, ws); if (allow) cut(r.raw, rws);
     }
+    if (allow) ws.raw = rws; // 限字读的放在 ws，同一次不限字读的放在 ws.raw
     return ws;
   }
   let ppBad = false;

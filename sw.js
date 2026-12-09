@@ -22,8 +22,21 @@ async function cacheFirst(cname, req, url, cors) {
   if (r.ok) c.put(url, r.clone()).catch(() => {});
   return r;
 }
+// 别的 App（WhatsApp 等）“分享”图片到这个网站：先存起来，打开网页后自动上传
 self.addEventListener('fetch', (e) => {
-  const req = e.request; if (req.method !== 'GET') return;
+  const req = e.request;
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) {
+    e.respondWith((async () => {
+      try {
+        const fd = await req.formData(), fs = fd.getAll('img').filter((f) => f && f.size), c = await caches.open('share-v1');
+        for (const k of await c.keys()) await c.delete(k);
+        let i = 0; for (const f of fs) await c.put(new URL('share/' + (i++), self.location.href).href, new Response(f, { headers: { 'content-type': f.type || 'image/jpeg', 'x-name': encodeURIComponent(f.name || 'img.jpg') } }));
+      } catch (er) {}
+      return Response.redirect(new URL('index.html?share=1', self.location.href).href, 303);
+    })());
+    return;
+  }
+  if (req.method !== 'GET') return;
   const u = new URL(req.url);
   if (isBlob(u)) { e.respondWith(cacheFirst(BLOBS, req, u.href, true)); return; }
   if (isSprite(u)) { e.respondWith(cacheFirst(IMG, req, u.href, false)); return; }
