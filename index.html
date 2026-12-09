@@ -1145,6 +1145,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   <div class="finder-body">
     <section class="box"><p class="hint">把客人要的货（文字）复制过来，粘贴在下面。每一行打一行，右边带两个方框，方便打勾、写数量。</p>
       <textarea id="plin" rows="8" placeholder="长按这里 → 粘贴" aria-label="货单文字" style="width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)"></textarea>
+      <div class="dtabs" id="plmode" role="radiogroup" aria-label="打印方式"><button type="button" data-m="box" aria-pressed="true">☑ 带方框（打勾用）</button><button type="button" data-m="plain" aria-pressed="false">普通打印（只有文字）</button></div>
       <label class="hint ck"><input type="checkbox" id="plwa" checked> 去掉 WhatsApp 时间和名字</label>
       <div class="actions prnrow"><button class="btn primary" id="plusb" type="button">🧾 小票机打印</button><button class="btn primary" id="plrm" type="button">📡 让店里平板打印</button><button class="btn" id="plsys" type="button">🖨 系统打印</button></div>
       <p class="status" id="plst" role="status"></p></section>
@@ -4270,18 +4271,19 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const wa = !$('plwa') || $('plwa').checked; // 开关关掉：原样打印，只去掉空行
     return String(t || '').split(/\r?\n/).map((l) => (wa ? l.replace(/[\u200e\u200f]/g, '').replace(WA1, '').replace(WA2, '') : l).trim()).filter((l) => l && (!wa || !JUNK.test(l)));
   }
-  function listCanvas(lines, W) {
-    W = W || prnW(); const big = W >= 500, fs = big ? 26 : 20, lh = Math.round(fs * 1.35), bx = big ? 34 : 26, gap = big ? 10 : 8, pad = big ? 14 : 10;
-    const tw = W - pad * 2 - bx * 2 - gap * 2, font = `600 ${fs}px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif`;
+  function listCanvas(lines, W, plain) {
+    W = W || prnW(); const big = W >= 500, fs = big ? 26 : 20, lh = Math.round(fs * 1.35), bx = plain ? 0 : big ? 34 : 26, gap = big ? 10 : 8, pad = big ? 14 : 10;
+    const tw = W - pad * 2 - (plain ? 0 : bx * 2 + gap * 2), font = `600 ${fs}px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif`;
     const mc = document.createElement('canvas').getContext('2d'); mc.font = font;
     const wrap = (t) => { const out = []; let cur = ''; for (const ch of [...t]) { if (mc.measureText(cur + ch).width > tw && cur) { const sp = cur.lastIndexOf(' '); if (sp > cur.length * 0.5) { out.push(cur.slice(0, sp)); cur = cur.slice(sp + 1) + ch; } else { out.push(cur); cur = ch; } } else cur += ch; } if (cur) out.push(cur); return out; };
-    const rows = lines.map(wrap), H = pad + rows.reduce((t, r) => t + Math.max(r.length * lh, bx + 4) + gap * 2, 0) + pad + 40;
+    const rows = lines.map(wrap), H = pad + rows.reduce((t, r) => t + Math.max(r.length * lh, plain ? 0 : bx + 4) + (plain ? gap : gap * 2), 0) + pad + 40;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000'; g.strokeStyle = '#000'; g.font = font; g.textBaseline = 'top';
     let y = pad;
     rows.forEach((r, i) => {
-      const h = Math.max(r.length * lh, bx + 4);
+      const h = Math.max(r.length * lh, plain ? 0 : bx + 4);
       r.forEach((t, j) => g.fillText(t, pad, y + j * lh + (lh - fs) / 2));
+      if (plain) { y += h + gap; return; } // 普通打印：只有文字
       g.lineWidth = big ? 3 : 2; for (let k = 0; k < 2; k++) g.strokeRect(W - pad - bx * (2 - k) - gap * (1 - k), y + 1, bx, bx);
       y += h + gap;
       if (i < rows.length - 1) { g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(pad, y); g.lineTo(W - pad, y); g.stroke(); g.setLineDash([]); }
@@ -4289,17 +4291,22 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     });
     return c;
   }
-  function plPreview() { const L = plLines($('plin').value); $('plh').textContent = L.length ? `预览（${L.length} 行）` : '预览'; if (L.length) $('plimg').src = listCanvas(L).toDataURL('image/png'); else $('plimg').removeAttribute('src'); }
+  let PLM = (() => { try { return localStorage.getItem('plMode') === 'plain' ? 'plain' : 'box'; } catch (e) { return 'box'; } })();
+  const plPlain = () => PLM === 'plain';
+  function plModeUI() { document.querySelectorAll('#plmode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === PLM))); }
+  $('plmode').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; PLM = b.dataset.m; try { localStorage.setItem('plMode', PLM); } catch (e) {} plModeUI(); plPreview(); });
+  plModeUI();
+  function plPreview() { const L = plLines($('plin').value); $('plh').textContent = L.length ? `预览（${L.length} 行）` : '预览'; if (L.length) $('plimg').src = listCanvas(L, 0, plPlain()).toDataURL('image/png'); else $('plimg').removeAttribute('src'); }
   function openPl() { $('plst').textContent = ''; plPreview(); prnHostUI(); $('plp').hidden = false; document.body.style.overflow = 'hidden'; }
   function closePl() { $('plp').hidden = true; if ($('sheet').hidden && $('finder').hidden && $('ord').hidden) document.body.style.overflow = ''; }
   $('plbtn').addEventListener('click', openPl); $('plback').addEventListener('click', closePl);
   $('plwa').addEventListener('change', plPreview);
   $('plin').addEventListener('input', () => { clearTimeout(openPl.t); openPl.t = setTimeout(plPreview, 300); });
-  $('plusb').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnCanvas(() => listCanvas(L), $('plst'), true); });
+  $('plusb').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnCanvas(() => listCanvas(L, 0, plPlain()), $('plst'), true); });
   $('plsys').addEventListener('click', () => {
     const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; }
     let pa = $('printarea'); if (!pa) { pa = document.createElement('div'); pa.id = 'printarea'; document.body.appendChild(pa); }
-    pa.textContent = ''; const im = document.createElement('img'); im.alt = 'lista'; im.src = listCanvas(L, 576).toDataURL('image/png'); pa.appendChild(im); const go = () => { try { window.print(); } catch (e) {} }; if (im.complete) go(); else im.onload = go;
+    pa.textContent = ''; const im = document.createElement('img'); im.alt = 'lista'; im.src = listCanvas(L, 576, plPlain()).toDataURL('image/png'); pa.appendChild(im); const go = () => { try { window.print(); } catch (e) {} }; if (im.complete) go(); else im.onload = go;
   });
   // ---- 用手机让店里平板打印：手机把要打的东西放进“打印队列”，开着网站、勾了“接打印”的平板收到就自己打 ----
   const PQ = { unsub: null, busy: false, busyAt: 0, poll: 0, wl: null, done: new Set() };
@@ -4322,7 +4329,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
         if (Date.now() - Date.parse(j.at || 0) > 10 * 60000) { await db.collection('prq').doc(d.id).delete().catch(() => {}); continue; } // 十分钟前的不打了
         await db.collection('prq').doc(d.id).set(Object.assign({}, j, { got: new Date().toISOString() })).catch(() => {}); // 告诉手机：平板收到了
         const st = { set textContent(t) { prnHostSt(t); } };
-        const mk = j.kind === 'list' ? () => listCanvas(j.lines || []) : () => slipCanvas(j.S, prnW());
+        const mk = j.kind === 'list' ? () => listCanvas(j.lines || [], 0, !!j.plain) : () => slipCanvas(j.S, prnW());
         const ok = await prnCanvas(mk, st, false);
         if (ok) { await db.collection('prq').doc(d.id).delete().catch(() => {}); prnHostSt(`打好了（${j.kind === 'list' ? '货单' : '小票'}，${hhmm(new Date().toISOString())}）。继续等下一张…`); }
         else await db.collection('prq').doc(d.id).set(Object.assign({}, j, { err: '平板连不上小票机：在平板上点一次“🧾 小票机打印”选好小票机。' })).catch(() => {});
@@ -4342,7 +4349,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     off = db.collection('prq').doc(id).onSnapshot((d) => { const j = d.exists ? d.data() : null; if (!d.exists) { end(); st.textContent = '店里平板打好了 ✓'; } else if (j && j.err) { end(); st.textContent = j.err; db.collection('prq').doc(id).delete().catch(() => {}); } else if (j && j.got && !got) { got = true; st.textContent = '平板收到了，正在打印…'; } });
   }
   setInterval(() => { if (prnHostOn() && db && !PQ.unsub && !BLEDGER) prnHostStart(); }, 4000); // 平板打开网站、登录好以后自动开始接打印
-  $('plrm').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnRemote({ kind: 'list', lines: L.slice(0, 300) }, $('plst')); });
+  $('plrm').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnRemote({ kind: 'list', lines: L.slice(0, 300), plain: plPlain() }, $('plst')); });
   $('sliprm').addEventListener('click', () => { if (SLIP) prnRemote({ kind: 'slip', S: SLIP }, $('slipstat')); });
   $('oprint').addEventListener('click', () => prnSlip(SLIP, $('oprst'), true));
   try { $('prnwsel').value = localStorage.getItem('prnW') === '58' ? '58' : '80'; } catch (e) {}
