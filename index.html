@@ -5855,17 +5855,23 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (sample && sample.local) cs0 = cs0.filter((c) => codeResolve([c]).it);
     return cs0.slice(0, 4);
   }
-  function scAdd(raw, force, tmp) {
-    const code = String(raw).trim().slice(0, 60), key = norm(code); if (key.length < 3) return;
-    const now = Date.now(); if (!force && now - (SC.last.get(key) || 0) < 3000) return; SC.last.set(key, now);
-    const D = curDraft(); let it = scExact(code) || (BCM[key] ? scExact(BCM[key]) : null), ln;
-    if (!it && !isBar(code)) { const r = codeResolve([code]); if (r.it) it = r.it; }
-    if (!it && isBar(code) && !tmp) { SC.pend = code; scPend(); return; }
+  // 扫到的加进单子：图库里对得上一款才加（价格按图库）；对不上的不再自动当“临时新款”，列出像的让人点
+  function scAdd(raw, force, tmp, item) {
+    const code = item ? String(E(item).code) : String(raw).trim().slice(0, 60), key = norm(code); if (key.length < 3) return false;
+    const now = Date.now(); if (!item && !force && now - (SC.last.get(key) || 0) < 3000) return false; SC.last.set(key, now);
+    const D = curDraft(); let it = item || scExact(code) || (BCM[key] ? scExact(BCM[key]) : null), ln, cands = [];
+    if (!it && !isBar(code)) { const r = codeResolve([code]); if (r.it) it = r.it; else cands = r.cands || []; }
+    if (!it && !tmp) {
+      if (cands.length) { scNear(cands); scStat(`读到 ${code}，图库里有 ${cands.length} 款像的\n点图看大图，点“进单”加进单子`); }
+      else scStat(`扫到 ${code}，图库里没有这个编码`, true);
+      return false;
+    }
     if (it) ln = lineFor(D.lines, it).ln;
     else { ln = D.lines.find((l) => !l.item && norm(l.code) === key); if (!ln) { ln = { k: newLineKey(), item: '', code, price: null, q: 0 }; D.lines.push(ln); } }
     ln.q = (ln.q || 0) + 1; saveOrd(); SC.n++;
     try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
     scStat(`${it ? '图库' : '临时新款'} ${ln.code} ×${ln.q}（这一单共 ${D.lines.length} 款）${$('scan').hidden ? '' : SC.stream ? '\n对准下一款' : '\n点“拍一张”继续拍'}`);
+    return true;
   }
   async function scTick() {
     const v = $('scv'); if (SC.bar || !SC.stream || v.readyState < 2) return; SC.bar = true;
@@ -5889,7 +5895,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       const t = document.createElement('span'); t.textContent = e.code; bt.appendChild(t);
       bt.addEventListener('click', () => scPrev(x)); w.appendChild(bt);
       const ad = document.createElement('button'); ad.type = 'button'; ad.className = 'scca'; ad.textContent = '进单';
-      ad.addEventListener('click', () => { scAdd(e.code, true); b.hidden = true; b.textContent = ''; });
+      ad.addEventListener('click', () => { scAdd('', true, false, x); b.hidden = true; b.textContent = ''; });
       const col = document.createElement('div'); col.className = 'sccol'; const pr = document.createElement('span'); pr.className = 'sccp'; pr.textContent = priceText(e.price); col.append(ad, pr); w.appendChild(col);
       b.appendChild(w);
     }
@@ -5901,7 +5907,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       let img = src; try { img = (await shrink(src)).blob; } catch (e) {}
       const cs = await readCodes(img);
       if (cs.length) scNear([]); else if (OCR_NEAR.length) scNear(OCR_NEAR);
-      if (cs.length) cs.forEach((c) => scAdd(c, !auto)); else if (!(auto && !OCR_CODE && !$('sccands').hidden)) scStat(OCR_CODE ? (OCR_NEAR.length ? `读到 ${OCR_CODE}，图库里有 ${OCR_NEAR.length} 款像的\n点图看大图，点“进单”加进单子` : `读到 ${OCR_CODE}，图库里没有这个编码`) : OCR_SEEN ? `没对上图库的编码\n看到：${OCR_SEEN}` : '没看到编码，再对准一点。', !!OCR_CODE);
+      if (cs.length) { let ok = false; cs.forEach((c) => { if (scAdd(c, !auto)) ok = true; }); SC.ai = false; return ok; } else if (!(auto && !OCR_CODE && !$('sccands').hidden)) scStat(OCR_CODE ? (OCR_NEAR.length ? `读到 ${OCR_CODE}，图库里有 ${OCR_NEAR.length} 款像的\n点图看大图，点“进单”加进单子` : `读到 ${OCR_CODE}，图库里没有这个编码`) : OCR_SEEN ? `没对上图库的编码\n看到：${OCR_SEEN}` : '没看到编码，再对准一点。', !!OCR_CODE);
       SC.ai = false; return cs.length > 0;
     } catch (err) { scStat(sampleErr(err) || '没识别成功，再试一次。', true); $('scauto').checked = false; }
     SC.ai = false; return false;
@@ -6180,7 +6186,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const ordOpen = !$('ord').hidden || !$('scan').hidden;
     if (ordOpen && (db && canWrite)) {
       if (!it) { if (cands.length && !$('ord').hidden) { $('oq').value = code; renderOres(); try { $('oq').scrollIntoView({ block: 'center' }); } catch (e) {} } gunToast(cands.length ? `扫到 ${code}，图库里有 ${cands.length} 款像的\n已经列在开单页上面，点一下哪款就加进去` : `扫到 ${code}，图库里没有这个编码`, !cands.length); return; }
-      scAdd(E(it).code, true); if (!$('ord').hidden) { try { renderOrd(); renderTabs(); } catch (e) {} }
+      scAdd('', true, false, it); if (!$('ord').hidden) { try { renderOrd(); renderTabs(); } catch (e) {} }
       const D = curDraft(), ln = D.lines.find((l) => l.item === it.id); gunToast(`${E(it).code} ×${ln ? ln.q : 1}　${priceText(E(it).price)}`); return;
     }
     if (it) { gunToast(`${E(it).code}　${priceText(E(it).price)}`); if (!$('finder').hidden) closeFinder(); location.hash = encodeURIComponent(it.id); return; }
@@ -6206,7 +6212,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     }, true);
   }
   $('scpvx').addEventListener('click', scPrevClose);
-  $('scpvadd').addEventListener('click', () => { const x = SC.pv; scPrevClose(); if (x) { scAdd(E(x).code, true); $('sccands').hidden = true; $('sccands').textContent = ''; } });
+  $('scpvadd').addEventListener('click', () => { const x = SC.pv; scPrevClose(); if (x) { scAdd('', true, false, x); $('sccands').hidden = true; $('sccands').textContent = ''; } });
   $('scx').addEventListener('click', scClose);
   $('scread').addEventListener('click', async () => { if (SC.stream) scRead(await scFrame(), false); else scStat('摄像头没开，点“拍一张”。', true); });
   $('scphoto').addEventListener('click', () => $('scfile').click());
