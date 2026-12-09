@@ -46,11 +46,11 @@ h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .04em; white-
 #q { flex: 1; min-width: 0; font: 500 17px var(--font-code); padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
 #q:focus { outline: none; border-color: var(--accent); }
 #qmode { font: inherit; font-weight: 700; padding: 0; width: 44px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap; }
-.ofrow { display: flex; gap: 8px; flex-wrap: wrap; }
-.ofrow #ofree { flex: 1 1 100%; min-width: 0; }
-.ofrow #oscan2 { flex: 1 1 0; min-width: 0; }
+.ofrow { display: flex; gap: 8px; }
+.ofrow #ofree { flex: 1; min-width: 0; }
+.ofrow #oscan2 { flex: none; }
 #oscan { display: none !important; }
-.ofrow #ohand { flex: 1 1 0; min-width: 0; }
+.ofrow #ohand { flex: none; }
 #ohandv { margin: 8px 0; } #ohandv summary { cursor: pointer; color: var(--brand); font-weight: 600; padding: 6px 0; } #ohandv img { display: block; max-width: 100%; border-radius: 12px; margin-top: 6px; }
 #qmode.on { background: var(--brand, #333); border-color: var(--brand, #333); color: #fff; }
 #clear { font: inherit; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); cursor: pointer; }
@@ -1206,7 +1206,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <div class="search"><input id="oq" type="search" inputmode="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="oqclear" type="button">清空</button></div>
     <div class="grid mini" id="ores"></div>
     <details id="ohandv" hidden><summary>📄 对照手写单原图</summary><img id="ohandimg" alt="手写单"></details>
-    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描开单</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
+    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
     <section class="box"><div class="oshr"><h2 id="olines-h">这一单</h2><button class="btn" id="oshare" type="button" hidden>🔗 共享给别人清点</button></div><p class="hint oshh" id="oshh" hidden></p><ol class="olines" id="olines"></ol><div class="ototal"><span id="ocount"></span><b id="ototal"></b></div></section>
     <div class="box">
       <div class="field"><label for="onote">备注</label><input id="onote" type="text" autocomplete="off"></div>
@@ -5247,7 +5247,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     $('ook').textContent = pcs ? `确认出库 ${pcs} 件` : '确认出库';
     if (!$('omoney').hidden && !D.amtTouched) { D.amt = total ? String(total) : ''; $('oamt').value = D.amt; if (D.split) osplHint(); }
   }
-  const ordCol = new Set(); // 折叠起来的行（只在当前页面里记着，不影响订单数据）
+  const ordCol = new Set(), ordOpen = new Set(); // 手动收起 / 手动展开的行（只在当前页面里记着）；打过勾的款在谁那里打开都默认收起
   // 按住手柄上下拖：别的行会让位，松手就换到新位置；拖到屏幕边上会自动滚动
   function ordDrag(grip, li, ol, D, i) {
     grip.addEventListener('pointerdown', (ev) => {
@@ -5297,7 +5297,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (!D.lines.length) ol.appendChild(mk('li', 'hint', '还没有衣服。'));
     D.lines.forEach((ln, i) => {
       const li = mk('li', 'oline ordl'); li.dataset.k = ln.k;
-      const folded = ordCol.has(ln.k); if (folded) li.classList.add('col');
+      const folded = ordCol.has(ln.k) || (!!ln.chk && !ordOpen.has(ln.k)); if (folded) li.classList.add('col');
       const it = lineHead(li, ln, D.lines, i, (soft) => { saveOrd(); if (!soft) { renderOrd(); renderOres(); renderTabs(); } }, '新款，出库时建到图库，等老板审批。', '编码（没有就点左边加图片）');
       // 第一排：拖动手柄 + 编号 + 收起；删除按钮放在这一款的最下面左边
       const hd = mk('div', 'ohd'), tools = mk('div', 'otools');
@@ -5305,7 +5305,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       if (it && m3) m3.remove(); // 有货没货不在这里显示
       if (cdEl) hd.appendChild(cdEl);
       const tb = (t, label, fn, dis) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', label); b.disabled = !!dis; b.addEventListener('click', fn); tools.appendChild(b); };
-      const toggle = () => { if (folded) ordCol.delete(ln.k); else ordCol.add(ln.k); renderOrd(); };
+      const toggle = () => { if (folded) { ordCol.delete(ln.k); ordOpen.add(ln.k); } else { ordCol.add(ln.k); ordOpen.delete(ln.k); } renderOrd(); };
       tb(folded ? '▾ 展开' : '▴ 收起', folded ? '展开' : '收起', toggle);
       // 最左边是拖动手柄：按住上下拖就能换位置（键盘上下键也行）
       const grip = mk('button', 'grip', '⠿'); grip.type = 'button'; grip.setAttribute('aria-label', '按住拖动排序');
