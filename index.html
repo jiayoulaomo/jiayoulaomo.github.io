@@ -943,7 +943,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="finder" id="finder" hidden>
   <div class="sheet-bar"><button class="btn" id="fback" type="button">返回</button><span class="t">拍照找货</span></div>
   <div class="finder-body">
-    <p class="hint" id="fintro">拍编码或衣服，找同款。</p>
+    <p class="hint" id="fintro">拍衣服，找样子像的款。</p>
     <button class="btn primary fscanb" id="fscan" type="button">扫描找货（对着编码，自动打开那一款）</button>
     <p class="hint" id="fallowh" hidden></p><button class="btn allowb" id="fallow" type="button" hidden>允许 Claude 识图</button>
     <div class="pick">
@@ -6393,6 +6393,7 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
     let found = [], img = file;
     try { img = (await shrink(file)).blob; } catch (e) {}
     if (my !== frun) return;
+    if (window.VIS && !BLEDGER) { await visSearch(img, my, []); return; } // 拍照只按样子找，不读编码（读编码用“扫描”）
     // 1) barcode on the phone itself (free)
     if ('BarcodeDetector' in window) {
       try { const bm = await createImageBitmap(file); const codes = (await new BarcodeDetector().detect(bm)).map((b) => b.rawValue); if (codes.length) { found = codeMatches(codes); $('fdesc').textContent = '条码：' + codes.join('、'); if (found.length) showCodes(found, '条码对上的'); } } catch (e) {}
