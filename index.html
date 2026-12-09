@@ -4245,7 +4245,10 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('slipusbsw').addEventListener('click', () => prnPick($('slipstat')));
   // ---- 打印货单：粘贴文字 → 每行右边两个方框 ----
   function plLines(t) {
-    return String(t || '').split(/\r?\n/).map((l) => l.replace(/^\[\d{1,2}:\d{2}[^\]]*\]\s*[^:]{1,40}:\s*/, '').trim()).filter(Boolean); // 从 WhatsApp 复制会带“[14:02, 9/12/2026] 名字:”，去掉
+    // 从 WhatsApp 复制会带时间和谁发的：“[14:02, 9/12/2026] 名字: ”“[9/12/26 2:02 p. m.] +52 1 222…: ”“9/12/26, 14:02 - 名字: ”，都去掉；只剩时间/名字的行、“图片已省略”之类的也不要
+    const WA1 = /^\s*\[[^\]]*\d{1,2}[:.]\d{2}[^\]]*\]\s*(?:[^:]{1,60}:\s*)?/, WA2 = /^\s*\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?\s?m\.?)?\s*[-–]\s*(?:[^:]{1,60}:\s*)?/i;
+    const JUNK = /^(<?(multimedia omitido|media omitted|imagen omitida|image omitted|sticker omitido|sticker omitted|audio omitido|video omitido|documento omitido)>?|se eliminó este mensaje\.?|este mensaje fue eliminado\.?|this message was deleted\.?|‎?<se editó este mensaje\.?>|\d{1,2}:\d{2}(\s*[ap]\.?\s?m\.?)?)$/i;
+    return String(t || '').split(/\r?\n/).map((l) => l.replace(/[\u200e\u200f]/g, '').replace(WA1, '').replace(WA2, '').trim()).filter((l) => l && !JUNK.test(l));
   }
   function listCanvas(lines, W) {
     W = W || prnW(); const big = W >= 500, fs = big ? 26 : 20, lh = Math.round(fs * 1.35), bx = big ? 34 : 26, gap = big ? 10 : 8, pad = big ? 14 : 10;
