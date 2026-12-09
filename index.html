@@ -840,7 +840,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 body.scwon{padding-top:var(--scwh,0px)}
 body.scwon .sheet,body.scwon .finder{padding-top:var(--scwh,0px)}
 body.scwon .sheet-bar{top:0}
-#gunt{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;max-width:calc(100vw - 24px);background:#15181b;color:#fff;font:600 15px/1.35 var(--font-body);padding:10px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:pre-line;text-align:center}#gunt.err{background:#7a1f1f}#gunt[hidden]{display:none}
+#gunt{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;max-width:calc(100vw - 24px);background:#15181b;color:#fff;font:600 15px/1.35 var(--font-body);padding:10px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:pre-line;text-align:center}#gunt.err{background:#7a1f1f}#gunt .gunacts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}#gunt button{height:40px;padding:0 16px;border:0;border-radius:10px;background:#fff;color:#111;font:700 14px var(--font-body);cursor:pointer}#gunt[hidden]{display:none}
 .scbox,#scw .scwaim{--ac:rgba(255,255,255,.95);position:absolute;pointer-events:none;border:0;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.32);
   background:linear-gradient(var(--ac),var(--ac)) left top/34px 5px,linear-gradient(var(--ac),var(--ac)) left top/5px 34px,linear-gradient(var(--ac),var(--ac)) right top/34px 5px,linear-gradient(var(--ac),var(--ac)) right top/5px 34px,linear-gradient(var(--ac),var(--ac)) left bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) left bottom/5px 34px,linear-gradient(var(--ac),var(--ac)) right bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) right bottom/5px 34px;background-repeat:no-repeat}
 .scbox{left:7%;right:7%;top:16%;height:38%}
@@ -856,7 +856,7 @@ body.scwon .sheet-bar{top:0}
 #scx{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:3;height:40px;padding:0 16px;border:0;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font:600 15px var(--font-body)}
 #scstat{font-size:15px;min-height:22px}#scstat.err{color:#ff9d94}
 .scbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#sccands{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}.sccand{flex:none;display:flex;align-items:center;gap:6px;height:64px;padding:4px 6px 4px 4px;border:1px solid #3a3f44;border-radius:12px;background:#1d2125}.sccand .sccv{display:flex;align-items:center;gap:8px;height:100%;border:0;background:none;color:#fff;font:600 14px var(--font-body);cursor:pointer;padding:0 4px 0 0}.sccand .sccol{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}.sccand .sccp{font:700 13px var(--font-body);color:#8ee0b8;line-height:1}.sccand .scca{flex:none;height:34px;padding:0 12px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:700 13px var(--font-body);cursor:pointer}
+#sccands{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}#sccands .sctmpb{flex:none;height:64px;padding:0 14px;border:1px dashed #5a6066;border-radius:12px;background:none;color:#fff;font:600 14px var(--font-body);cursor:pointer;white-space:nowrap}.sccand{flex:none;display:flex;align-items:center;gap:6px;height:64px;padding:4px 6px 4px 4px;border:1px solid #3a3f44;border-radius:12px;background:#1d2125}.sccand .sccv{display:flex;align-items:center;gap:8px;height:100%;border:0;background:none;color:#fff;font:600 14px var(--font-body);cursor:pointer;padding:0 4px 0 0}.sccand .sccol{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}.sccand .sccp{font:700 13px var(--font-body);color:#8ee0b8;line-height:1}.sccand .scca{flex:none;height:34px;padding:0 12px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:700 13px var(--font-body);cursor:pointer}
 #scprev{position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px}#scprev[hidden]{display:none}.scpv{width:100%;max-width:460px;max-height:100%;overflow:auto;background:#1d2125;color:#fff;border-radius:16px;padding:10px;display:grid;gap:10px}.scpvimg .ph{width:100%;border-radius:10px}.scpvinfo{display:flex;justify-content:space-between;align-items:baseline;font:700 18px var(--font-body);padding:0 4px}.scpvinfo .p{color:#8ee0b8}.scpvbtns{display:flex;gap:8px}.scpvbtns .btn{flex:1;min-height:48px}#sccands .scth{flex:none;width:46px;height:46px;aspect-ratio:auto;overflow:hidden;border-radius:8px;background:#333;position:relative}#sccands .scth img{width:100%;height:100%;object-fit:cover}#sccands .scth *:not(img){display:none}
 .scau{display:flex;gap:5px;align-items:center;font-size:14px}
 #scerr{position:absolute;left:0;right:0;top:0;bottom:130px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;font-size:17px;line-height:1.6}
@@ -4337,7 +4337,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     } finally { PQ.busy = false; }
   }
   document.addEventListener('change', (ev) => { if (!ev.target.classList || !ev.target.classList.contains('prnhostck')) return; try { localStorage.setItem('prnHost', ev.target.checked ? '1' : '0'); } catch (e) {} if (ev.target.checked) prnHostStart(); else prnHostStop(); prnHostUI(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && PQ.unsub && navigator.wakeLock && !PQ.wl) navigator.wakeLock.request('screen').then((w) => { PQ.wl = w; }).catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && PQ.unsub && navigator.wakeLock && (!PQ.wl || PQ.wl.released)) navigator.wakeLock.request('screen').then((w) => { PQ.wl = w; }).catch(() => {}); });
   async function prnRemote(job, st) {
     if (!db) { st.textContent = '要先登录。'; return; }
     const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -5241,7 +5241,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function ordBtn() { const n = DR.list.filter((d) => d.lines.length).length, pn = ohPend(); $('ordbtn').textContent = (n ? `开单 · ${n}` : '开单') + (pn ? ` · ${pn}单待批` : ''); $('ordbtn').classList.toggle('over', n > 0); }
   function lineFor(lines, it) {
     let ln = lines.find((l) => l.item === it.id); const had = !!ln;
-    if (!ln) { const e = E(it); ln = { k: newLineKey(), item: it.id, code: String(e.code || ''), price: typeof e.price === 'number' && e.price !== 9999 ? e.price : null, q: 0 }; lines.push(ln); }
+    if (!ln) { const e = E(it), pn = priceNums(e.price); ln = { k: newLineKey(), item: it.id, code: String(e.code || ''), price: pn.length ? pn[0] : null, q: 0 }; lines.push(ln); } // 两个价格（如 130 / 109）先填第一个
     return { ln, had };
   }
   function findItems(raw) {
@@ -5283,10 +5283,13 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     UPL.set(id, doc); rebuild();
     return id;
   }
+  // 被“二合一/合并重复”合掉的款 → 换成留下的那一款（单子里早就加进去的行，出库记到留下的那款上）
+  function liveId(id) { let x = id; for (let n = 0; n < 5; n++) { const d = UPL.get(x) || EDITS.get(x); if (d && d.deleted && d.merged && BYID.get(d.merged)) x = d.merged; else break; } return x; }
   async function resolveItem(ln, mustRv) {
-    if (ln.item && BYID.get(ln.item)) return ln.item;
+    if (ln.item && BYID.get(ln.item)) { ln.item = liveId(ln.item); return ln.item; }
     const nk = norm(ln.code || '');
-    const hit = nk && ITEMS.find((x) => { const e = E(x); return !e.deleted && !e.pending && norm(e.code) === nk; });
+    // 临时款出库时：图库里已经有这个编码（包括刚上传还没确认的）就用它，不再另建一个重复的
+    const hit = nk && (scExact(ln.code) || ITEMS.find((x) => { const e = E(x); return !e.deleted && !e.pending && norm(e.code) === nk; }));
     if (hit) ln.item = hit.id; else { ln.item = await createTempItem(ln.code, ln.price, ln, mustRv); ln.created = true; }
     if (ln.bulto > 0 && !bultoOf(ln.item)) setBulto(ln.item, Number(ln.bulto)).catch(() => {});
     return ln.item;
@@ -5422,7 +5425,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     }
     li.appendChild(th);
     if (it) li.appendChild(mk('div', 'cd', E(it).code || ln.code || '—'));
-    else { const ci = mk('input', 'ci'); ci.placeholder = codeHint || '编码（必填）'; ci.value = ln.code || ''; ci.addEventListener('input', () => { ln.code = ci.value.trim().slice(0, 60); rerender(true); }); ci.addEventListener('change', () => { const hit = ln.code ? scExact(ln.code) : null; if (hit && !lines.some((l) => l !== ln && l.item === hit.id)) { ln.item = hit.id; ln.code = String(E(hit).code || ln.code); if (typeof ln.price !== 'number') { const pe = E(hit).price; if (typeof pe === 'number' && pe !== 9999) ln.price = pe; } rerender(false); } }); li.appendChild(ci); }
+    else { const ci = mk('input', 'ci'); ci.placeholder = codeHint || '编码（必填）'; ci.value = ln.code || ''; ci.addEventListener('input', () => { ln.code = ci.value.trim().slice(0, 60); rerender(true); }); ci.addEventListener('change', () => { const hit = ln.code ? scExact(ln.code) : null; if (hit && !lines.some((l) => l !== ln && l.item === hit.id)) { ln.item = hit.id; ln.code = String(E(hit).code || ln.code); if (typeof ln.price !== 'number') { const pn = priceNums(E(hit).price); if (pn.length) ln.price = pn[0]; } rerender(false); } }); li.appendChild(ci); }
     const x = mk('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', '删掉这一行');
     x.addEventListener('click', () => { lines.splice(idx, 1); rerender(false); });
     li.appendChild(x);
@@ -5774,7 +5777,13 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const isBar = (s) => /^\d{8,}$/.test(s);
   function scPend() { $('scan').hidden = true; $('sctmp').hidden = false; const i = $('scin'); i.placeholder = '这个条码是哪款？输入图库编码回车'; i.inputMode = 'text'; i.focus(); scStat('新条码 ' + SC.pend + '：输入它对应的图库编码（如 F2603）回车，以后就自动对上。'); }
   function scPendEnd() { SC.pend = ''; $('sctmp').hidden = true; const i = $('scin'); i.placeholder = '扫码枪扫这里，或输入编码按回车'; i.inputMode = 'none'; i.focus(); }
-  const scExact = (c) => { const k = norm(String(c).replace(/9999/g, '')); if (k.length < 3) return null; const h = ITEMS.filter((x) => { const e = E(x); return !e.deleted && !e.pending && norm(String(e.code).replace(/9999/g, '')) === k; }); return h.length === 1 ? h[0] : null; };
+  // 吊牌条码常常是“款号 + 颜色/尺码”（比如 DMK5662 + 0010082）：开头正好是图库里某一款的编码，就认那一款
+  function prefixItem(c) {
+    const k = norm(String(c)); if (k.length < 8) return null; let best = 0, hit = [];
+    for (const x of ITEMS) { const e = E(x); if (e.deleted || e.pending) continue; const k2 = norm(String(e.code).replace(/9999/g, '')); if (k2.length < 5 || !k.startsWith(k2) || !/\d/.test(k2)) continue; if (k2.length > best) { best = k2.length; hit = [x]; } else if (k2.length === best) hit.push(x); }
+    return hit.length === 1 ? hit[0] : null;
+  }
+  const scExact = (c) => { const k = norm(String(c).replace(/9999/g, '')); if (k.length < 3) return null; const all = ITEMS.filter((x) => { const e = E(x); return !e.deleted && norm(String(e.code).replace(/9999/g, '')) === k; }), ok = all.filter((x) => !E(x).pending); return ok.length === 1 ? ok[0] : !ok.length && all.length === 1 ? all[0] : null; }; // 已确认的先；都没确认、只有一张也算
   async function scDiag(m) {
     const L = []; m.style.whiteSpace = 'pre-line';
     try { L.push('安全连接(https)：' + (window.isSecureContext ? '是' : '否')); } catch (e) {}
@@ -5840,9 +5849,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       OCR_CODE = ''; OCR_NEAR = [];
       const hit = catMatch(ws); if (hit.length) return hit;
       const a = window.__ocrAnalyze ? window.__ocrAnalyze(ws) : { codes: [] };
-      const ok = (a.codes || []).map(String).filter((c) => codeResolve([c]).it).slice(0, 4); if (ok.length) return ok;
+      const ok = (a.codes || []).map(String).filter((c) => codeResolve([c]).it || scExact(c) || prefixItem(c)).slice(0, 4); if (ok.length) return ok; // 刚上传还没确认的、条码开头是款号的也算
       // 读到了像编码的字、但图库里没有一模一样的：记下来，再找找像的款（只给人看，不自动加）
-      const cc = (a.codes || []).map(String).filter((c) => /[A-Za-z]/.test(c) && /\d/.test(c));
+      const cc = (a.codes || []).map(String).filter((c) => /[A-Za-z]/.test(c) && (c.match(/\d/g) || []).length >= 2 && norm(c).length >= 5); // 太短的（像把“STYLE”认成 TLL1）不算
       OCR_CODE = cc[0] || ''; if (OCR_CODE) OCR_NEAR = codeResolve([OCR_CODE]).cands.slice(0, 12);
       return [];
     }
@@ -5861,9 +5870,10 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const now = Date.now(); if (!item && !force && now - (SC.last.get(key) || 0) < 3000) return false; SC.last.set(key, now);
     const D = curDraft(); let it = item || scExact(code) || (BCM[key] ? scExact(BCM[key]) : null), ln, cands = [];
     if (!it && !isBar(code)) { const r = codeResolve([code]); if (r.it) it = r.it; else cands = r.cands || []; }
+    if (!it && !tmp) it = prefixItem(code);
     if (!it && !tmp) {
       if (cands.length) { scNear(cands); scStat(`读到 ${code}，图库里有 ${cands.length} 款像的\n点图看大图，点“进单”加进单子`); }
-      else scStat(`扫到 ${code}，图库里没有这个编码`, true);
+      else { scNear([], code); scStat(`扫到 ${code}，图库里没有这个编码\n是新款的话，点下面“当新款加进单子”`, true); }
       return false;
     }
     if (it) ln = lineFor(D.lines, it).ln;
@@ -5886,8 +5896,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     pv.hidden = false; SC.pv = x;
   }
   function scPrevClose() { $('scprev').hidden = true; SC.pv = null; }
-  function scNear(list) {
-    const b = $('sccands'); if (!b) return; b.textContent = ''; b.hidden = !list.length;
+  function scNear(list, tmpCode) {
+    const b = $('sccands'); if (!b) return; b.textContent = ''; b.hidden = !list.length && !tmpCode;
     for (const x of list.slice(0, 8)) {
       const e = E(x), w = document.createElement('div'); w.className = 'sccand';
       const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'sccv';
@@ -5899,6 +5909,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       const col = document.createElement('div'); col.className = 'sccol'; const pr = document.createElement('span'); pr.className = 'sccp'; pr.textContent = priceText(e.price); col.append(ad, pr); w.appendChild(col);
       b.appendChild(w);
     }
+    if (tmpCode) { const t = document.createElement('button'); t.type = 'button'; t.className = 'sctmpb'; t.textContent = `＋ 当新款加进单子：${tmpCode}`; t.addEventListener('click', () => { scAdd(tmpCode, true, true); b.hidden = true; b.textContent = ''; }); b.appendChild(t); }
   }
   async function scRead(src, auto) {
     if (!sample) { $('scallow').hidden = sampleNo; scStat(aiOff || sampleWhy || '要读印刷的编码，需要允许这个页面使用 Claude。', true); $('scauto').checked = false; return; }
@@ -5906,7 +5917,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     try {
       let img = src; try { img = (await shrink(src)).blob; } catch (e) {}
       const cs = await readCodes(img);
-      if (cs.length) scNear([]); else if (OCR_NEAR.length) scNear(OCR_NEAR);
+      if (cs.length) scNear([]); else if (OCR_NEAR.length) scNear(OCR_NEAR); else if (OCR_CODE) scNear([], OCR_CODE);
       if (cs.length) { let ok = false; cs.forEach((c) => { if (scAdd(c, !auto)) ok = true; }); SC.ai = false; return ok; } else if (!(auto && !OCR_CODE && !$('sccands').hidden)) scStat(OCR_CODE ? (OCR_NEAR.length ? `读到 ${OCR_CODE}，图库里有 ${OCR_NEAR.length} 款像的\n点图看大图，点“进单”加进单子` : `读到 ${OCR_CODE}，图库里没有这个编码`) : OCR_SEEN ? `没对上图库的编码\n看到：${OCR_SEEN}` : '没看到编码，再对准一点。', !!OCR_CODE);
       SC.ai = false; return cs.length > 0;
     } catch (err) { scStat(sampleErr(err) || '没识别成功，再试一次。', true); $('scauto').checked = false; }
@@ -6178,14 +6189,21 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // ---- 扫描机（扫码枪）：USB/蓝牙的扫描机就像一个打字很快的键盘，扫一下会“打”出编码再按回车 ----
   // 在开单页（或开单扫描开着）：直接加进这一单；在别的页面：打开那一款。不用先点哪个框。
   let gunTT = 0;
-  function gunToast(t, err) { const g = $('gunt'); g.textContent = t; g.classList.toggle('err', !!err); g.hidden = false; clearTimeout(gunTT); gunTT = setTimeout(() => { g.hidden = true; }, err ? 4500 : 2500); }
+  function gunToast(t, err, acts) { const g = $('gunt'); g.textContent = t; g.classList.toggle('err', !!err); if (acts && acts.length) { const w = document.createElement('div'); w.className = 'gunacts'; for (const [label, fn] of acts) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', () => { g.hidden = true; fn(); }); w.appendChild(b); } g.appendChild(w); } g.hidden = false; clearTimeout(gunTT); gunTT = setTimeout(() => { g.hidden = true; }, acts && acts.length ? 12000 : err ? 4500 : 2500); }
   function gunCode(raw) {
     const code = String(raw).trim().slice(0, 60), key = norm(code); if (key.length < 3) return;
     let it = scExact(code) || (BCM[key] ? scExact(BCM[key]) : null); let cands = [];
     if (!it && !isBar(code)) { const r = codeResolve([code]); it = r.it; cands = r.cands || []; }
+    if (!it) it = prefixItem(code);
     const ordOpen = !$('ord').hidden || !$('scan').hidden;
     if (ordOpen && (db && canWrite)) {
-      if (!it) { if (cands.length && !$('ord').hidden) { $('oq').value = code; renderOres(); try { $('oq').scrollIntoView({ block: 'center' }); } catch (e) {} } gunToast(cands.length ? `扫到 ${code}，图库里有 ${cands.length} 款像的\n已经列在开单页上面，点一下哪款就加进去` : `扫到 ${code}，图库里没有这个编码`, !cands.length); return; }
+      if (!it) {
+        const re = () => { if (!$('ord').hidden) { try { renderOrd(); renderTabs(); } catch (e) {} } };
+        // 像的几款直接在提示里点；一款都对不上的才给“当新款”
+        if (cands.length) gunToast(`扫到 ${code}，图库里有 ${cands.length} 款像的，点一下哪款就加进去：`, false, cands.slice(0, 6).map((x) => [`${E(x).code}　${priceText(E(x).price)}${E(x).date ? '　' + E(x).date.slice(5) : ''}`, () => { scAdd('', true, false, x); re(); }]));
+        else gunToast(`扫到 ${code}，图库里没有这个编码`, true, [['＋ 当新款加进单子', () => { scAdd(code, true, true); re(); }]]);
+        return;
+      }
       scAdd('', true, false, it); if (!$('ord').hidden) { try { renderOrd(); renderTabs(); } catch (e) {} }
       const D = curDraft(), ln = D.lines.find((l) => l.item === it.id); gunToast(`${E(it).code} ×${ln ? ln.q : 1}　${priceText(E(it).price)}`); return;
     }
@@ -6218,7 +6236,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('scphoto').addEventListener('click', () => $('scfile').click());
   $('scfile').addEventListener('change', async (ev) => {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return; let got = 0;
-    if ('BarcodeDetector' in window) { try { for (const b of await new BarcodeDetector().detect(await createImageBitmap(f))) { scAdd(b.rawValue, true); got++; } } catch (e) {} }
+    if ('BarcodeDetector' in window) { try { for (const b of await new BarcodeDetector().detect(await createImageBitmap(f))) { if (scAdd(b.rawValue, true)) got++; } } catch (e) {} }
     if (!got) await scRead(f, false);
   });
   $('oback').addEventListener('click', closeOrd);
