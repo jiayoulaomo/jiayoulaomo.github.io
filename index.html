@@ -5247,7 +5247,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     $('ook').textContent = pcs ? `确认出库 ${pcs} 件` : '确认出库';
     if (!$('omoney').hidden && !D.amtTouched) { D.amt = total ? String(total) : ''; $('oamt').value = D.amt; if (D.split) osplHint(); }
   }
-  const ordCol = new Set(), ordOpen = new Set(); // 手动收起 / 手动展开的行（只在当前页面里记着）；打过勾的款在谁那里打开都默认收起
+  const ordCol = new Set(), ordOpen = new Set(); // 手动收起 / 手动展开的行（只在当前页面里记着）；点过“确定”的款（ln.fold，跟着单子存）在谁那里打开都是收起的
   // 按住手柄上下拖：别的行会让位，松手就换到新位置；拖到屏幕边上会自动滚动
   function ordDrag(grip, li, ol, D, i) {
     grip.addEventListener('pointerdown', (ev) => {
@@ -5297,7 +5297,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (!D.lines.length) ol.appendChild(mk('li', 'hint', '还没有衣服。'));
     D.lines.forEach((ln, i) => {
       const li = mk('li', 'oline ordl'); li.dataset.k = ln.k;
-      const folded = ordCol.has(ln.k) || (!!ln.chk && !ordOpen.has(ln.k)); if (folded) li.classList.add('col');
+      const folded = ordCol.has(ln.k) || (!!ln.fold && !ordOpen.has(ln.k)); if (folded) li.classList.add('col');
       const it = lineHead(li, ln, D.lines, i, (soft) => { saveOrd(); if (!soft) { renderOrd(); renderOres(); renderTabs(); } }, '新款，出库时建到图库，等老板审批。', '编码（没有就点左边加图片）');
       // 第一排：拖动手柄 + 编号 + 收起；删除按钮放在这一款的最下面左边
       const hd = mk('div', 'ohd'), tools = mk('div', 'otools');
@@ -5341,7 +5341,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
         const qr2 = mk('div', 'qrow qrow2'), c0 = mk('button', 'c0', '清零'); c0.type = 'button'; c0.addEventListener('click', () => { ln.q = 0; qi.value = ''; chg(); });
         qr2.appendChild(c0);
         for (const b of [...qr.querySelectorAll('button')]) if (b.textContent === '+10' || b.textContent === '+12') qr2.appendChild(b);
-        const okb = mk('button', 'ok', '确定'); okb.type = 'button'; okb.addEventListener('click', () => { if (!(ln.q > 0)) { ostat('先填件数。', true); return; } ordCol.add(ln.k); renderOrd(); });
+        const okb = mk('button', 'ok', '确定'); okb.type = 'button'; okb.addEventListener('click', () => { if (!(ln.q > 0)) { ostat('先填件数。', true); return; } ln.fold = true; ordOpen.delete(ln.k); saveOrd(); renderOrd(); });
         qr2.appendChild(okb);
         qr.after(qr2);
       }
