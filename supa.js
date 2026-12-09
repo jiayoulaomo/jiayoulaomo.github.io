@@ -15,6 +15,8 @@
     return {
       async session() { const { data } = await sb.auth.getSession(); const u = data && data.session && data.session.user; return u ? { uid: u.id, email: u.email || '' } : null; },
       onAuth(cb) { sb.auth.onAuthStateChange((ev) => cb(ev)); },
+      // 后台小程序（Edge Function），比如用 Google 模型读手写单
+      async fn(name, body) { const { data, error } = await sb.functions.invoke(name, { body }); if (error) { let st = 0; try { st = error.context && error.context.status; } catch (e) {} throw { status: st, message: error.message }; } return data; },
       async me(uid) { return chk(await sb.from('members').select('uid,name,is_owner,perms,at').eq('uid', uid).maybeSingle()); },
       async listCol(ns, col) {
         const out = [];

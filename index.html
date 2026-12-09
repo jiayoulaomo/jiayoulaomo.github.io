@@ -810,7 +810,10 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 #slipp { z-index: 35; }
 .otrow { display: flex; align-items: center; gap: 8px; }
 .otrow .dtabs { flex: 1; min-width: 0; }
-.otrow #olbtn { flex: none; min-height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.otrow #olbtn, .otrow #onew { flex: none; min-height: 40px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.otrow #onew { border-style: dashed; color: var(--muted); }
+/* 开单的输编码框：往下滑也一直在上面 */
+#ord .finder-body > .search { position: sticky; top: var(--obar, 60px); z-index: 1; background: var(--bg); padding-block: 6px; margin-block: -6px; }
 #olbtn.hot { border-color: #b45309; color: #b45309; }
 .olc { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; text-align: left; width: 100%; font: inherit; color: inherit; cursor: pointer; }
 .olc.cur { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
@@ -1246,8 +1249,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="finder" id="ord" hidden>
   <div class="sheet-bar"><button class="btn" id="oback" type="button">返回</button><span class="t">开单</span><button class="btn" id="ohbtn" type="button" hidden>已开的单</button></div>
   <div class="finder-body">
-    <div class="otrow"><div class="dtabs" id="otabs"></div><button class="btn" id="olbtn" type="button" hidden>📋 全部单子</button></div>
-    <div class="search"><input id="oq" type="search" inputmode="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="oqclear" type="button">清空</button></div>
+    <div class="otrow"><div class="dtabs" id="otabs"></div><button class="btn" id="onew" type="button">＋ 新开一单</button><button class="btn" id="olbtn" type="button" hidden>📋 全部单子</button></div>
+    <div class="search"><input id="oq" type="search" inputmode="numeric" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="oqclear" type="button">清空</button></div>
     <div class="grid mini" id="ores"></div>
     <details id="ohandv" hidden><summary>📄 对照手写单原图</summary><img id="ohandimg" alt="手写单"></details>
     <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
@@ -5445,10 +5448,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       b.addEventListener('click', () => { DR.cur = d.id; ordArm = 0; saveOrd(); loadDraft(); ostat(''); });
       box.appendChild(b);
     });
-    const a = mk('button', 'add', '＋ 新开一单'); a.type = 'button';
-    a.addEventListener('click', () => { const d = newDraft(); DR.list.push(d); DR.cur = d.id; ordArm = 0; saveOrd(); loadDraft(); ostat('新开了一单。'); });
-    box.appendChild(a);
   }
+  $('onew').addEventListener('click', () => { const d = newDraft(); DR.list.push(d); DR.cur = d.id; ordArm = 0; saveOrd(); loadDraft(); ostat('新开了一单。'); });
   function loadDraft() {
     const D = curDraft(); try { shUI(); } catch (e) {}
     $('onote').value = D.note || '';
@@ -5578,6 +5579,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     $('ofree').hidden = !(P('ord') || P('ordok')); $('oscan2').hidden = $('ohand').hidden = $('ofree').hidden;
     ostat(''); loadDraft();
     $('ord').hidden = false; document.body.style.overflow = 'hidden';
+    try { $('ord').style.setProperty('--obar', $('ord').querySelector('.sheet-bar').offsetHeight + 'px'); } catch (e) {}
   }
   function closeOrd() { $('ord').hidden = true; $('ohp').hidden = true; $('olp').hidden = true; if ($('sheet').hidden && $('rec').hidden && $('finder').hidden && $('accp').hidden) document.body.style.overflow = ''; }
   async function pushMove(id, m) {
@@ -6155,6 +6157,23 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (best && !best.ok && best.lines.length) { say('再仔细读一遍…'); bestP = bestP.concat(two(await window.__ppWords(bestImg, null, false, 1280, HAND_ALLOW))); best = handMerge(bestP); }
     return best || { lines: [], tot: 0, sum: 0, ok: false };
   }
+  // 用 Google 模型读（老板在 Supabase 后台接好了才有）；读不了就返回 null，改用本机识别
+  async function handAI(file) {
+    let api = null; try { api = window.SBACC && SBACC.session && SBACC.api(); } catch (e) {} if (!api || !api.fn) return null;
+    let b64 = '';
+    try { const bm = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); try { bm.close(); } catch (e) {}
+      b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1]; } catch (e) { return null; }
+    let d; try { d = await Promise.race([api.fn('hand', { img: b64 }), new Promise((_, rej) => setTimeout(() => rej({ status: 0 }), 40000))]); } catch (e) { return { err: e && e.status === 429 ? 'quota' : 'off' }; }
+    if (!d || !d.ok || !Array.isArray(d.lines)) return { err: 'off' };
+    const num = (v) => { const n = Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : 0; }, lines = [];
+    for (const l of d.lines) {
+      const q = num(l.qty), p = num(l.price), am = num(l.amount), sub = num(l.sub), raw = [l.code || '', l.text || ''].join(' ');
+      if (q && p) { const bad = sub && Math.abs(q * p - sub) > 0.5; lines.push({ q: Math.round(q), price: p, sub: Math.round(q) * p, raw, unsure: bad || l.sure === false }); }
+      else if (am || sub) lines.push({ q: 1, price: am || sub, sub: am || sub, raw, lump: true, unsure: l.sure === false });
+    }
+    const sum = lines.reduce((t, l) => t + l.sub, 0), tot = num(d.total);
+    return { lines, tot, sum, ok: !!tot && Math.abs(tot - sum) < 0.5, ai: true };
+  }
   $('ohand').addEventListener('click', () => $('ohandin').click());
   $('ohandin').addEventListener('change', async (ev) => {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
@@ -6162,7 +6181,10 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const D = curDraft(); hst('正在读手写单…（第一次要下载识别程序，稍等）');
     try { const u = URL.createObjectURL(f); $('ohandimg').src = u; $('ohandv').hidden = false; } catch (e) {}
     let R;
-    try { if (!window.__ppWords) throw new Error('no ocr'); R = await handRead(f, (s) => hst(s)); } catch (e) { hst('这台手机读不了手写单（识别程序没下载成功），请检查网络后再试。', true); return; }
+    let aiNote = '';
+    hst('正在用 Google 模型读手写单…'); const A = await handAI(f);
+    if (A && !A.err && A.lines.length) R = A; else if (A && A.err === 'quota') aiNote = '今天 Google 模型的免费次数用完了，这次用手机自己读的，可能不太准。';
+    if (!R) { try { if (!window.__ppWords) throw new Error('no ocr'); R = await handRead(f, (s) => hst(s)); } catch (e) { hst('这台手机读不了手写单（识别程序没下载成功），请检查网络后再试。', true); return; } }
     const got = R.lines;
     if (!got.length) { hst('没认出“件数 x 单价 = 小计”。拍清楚一点、正一点再试；也可以对照原图手动加。', true); return; }
     let linked = 0;
@@ -6177,7 +6199,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const uns = got.filter((g) => g.unsure), lump = got.filter((g) => g.lump);
     hst(`从手写单读到 ${got.length} 行、共 ${pcs} 件，${totTxt}。` + (linked ? `（${linked} 行认出了编码）` : '') + '请对照原图核对，没编码的行把编码补上，就会出现图库里的图。', !!R.tot && !R.ok);
     // 补充说明各自一段（翻译按一段一段对）
-    for (const t of [uns.length ? `没把握的 ${uns.length} 行：${uns.map((g) => `${money(g.price)}×${g.q}`).join('、')}，重点看一下。` : '', lump.length ? `只写了金额的（${lump.map((g) => money(g.price)).join('、')}）先当 1 件加进来了。` : '']) if (t) $('ohst').appendChild(document.createTextNode(' ' + t));
+    for (const t of [aiNote, uns.length ? `没把握的 ${uns.length} 行：${uns.map((g) => `${money(g.price)}×${g.q}`).join('、')}，重点看一下。` : '', lump.length ? `只写了金额的（${lump.map((g) => money(g.price)).join('、')}）先当 1 件加进来了。` : '']) if (t) $('ohst').appendChild(document.createTextNode(' ' + t));
   });
   $('scdone').addEventListener('click', scClose);
   // ---- 扫描机（扫码枪）：USB/蓝牙的扫描机就像一个打字很快的键盘，扫一下会“打”出编码再按回车 ----
@@ -6233,7 +6255,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (!got) await scRead(f, false);
   });
   $('oback').addEventListener('click', closeOrd);
-  $('oq').addEventListener('input', renderOres);
+  $('oq').addEventListener('input', () => { renderOres(); const f = $('ord'), r = $('ores'), top = r.offsetTop - $('oq').parentElement.offsetHeight - (parseFloat(f.style.getPropertyValue('--obar')) || 60) - 8; if ($('oq').value.trim() && f.scrollTop > top + 4) f.scrollTop = Math.max(0, top); });
   $('oqclear').addEventListener('click', () => { $('oq').value = ''; renderOres(); $('oq').focus(); });
   $('ofree').addEventListener('click', () => { const D = curDraft(), ln = { k: newLineKey(), item: '', code: '', price: null, q: 0 }; D.lines.push(ln); freeLine('oq', $('olines'), ln, saveOrd, () => { renderOres(); renderOrd(); renderTabs(); }); });
   $('onote').addEventListener('input', () => { curDraft().note = $('onote').value; saveOrd(); });

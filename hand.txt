@@ -1,0 +1,68 @@
+// 家有老墨 · 手写单识别（Supabase Edge Function，名字：hand）
+// 用 Google Gemini 读手写单。Gemini 的 key 存在 Supabase 的 Secrets 里（名字 GEMINI_API_KEY），网页上看不到。
+// 只有网站里登录了、在人员名单里的人能用。
+const KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'content-type': 'application/json' } });
+const G = 'https://generativelanguage.googleapis.com/v1beta/';
+
+// 自动挑能用的 Flash 模型（新的优先，不写死名字，Google 换代也不用改）
+let MODELS: string[] | null = null;
+async function models(): Promise<string[]> {
+  if (MODELS) return MODELS;
+  const r = await fetch(G + 'models?pageSize=200', { headers: { 'x-goog-api-key': KEY } });
+  const j = await r.json();
+  const ver = (n: string) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || '0');
+  const bad = (n: string) => /image|tts|audio|live|embed|robotics|computer|native/i.test(n);
+  const list = (j.models || []).filter((m: any) => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/i.test(m.name) && !bad(m.name)).map((m: any) => String(m.name).replace(/^models\//, ''));
+  list.sort((a: string, b: string) => (+/lite/.test(a)) - (+/lite/.test(b)) || (+/preview|exp/.test(a)) - (+/preview|exp/.test(b)) || ver(b) - ver(a));
+  MODELS = list.slice(0, 5);
+  return MODELS;
+}
+
+const PROMPT = `This photo is a handwritten wholesale order note from a clothing shop. It may be rotated sideways or upside down, and may have two columns.
+Read EVERY line that is not crossed out. A line can be:
+- "qty x price" or "price x qty" (e.g. 50x53, 20x70)
+- "qty x price = subtotal"
+- "2x12x60" meaning 2 dozen (24 pieces) at 60 each
+- an item code (letters and digits like YS44 or LZJ-31-012) next to the numbers
+- just one amount (a line already totalled, e.g. 450)
+A number written below a horizontal line, or with $, is usually the grand total of the note.
+Quantities are usually round numbers (10, 12, 20, 24, 30, 50...). Handwritten 7 and 9 often have long tails; 1 may look like a bar.
+Reply ONLY with JSON:
+{"lines":[{"text":"the line exactly as written","code":"item code or empty","qty":number|null,"price":number|null,"sub":number|null,"amount":number|null,"sure":true|false}],"total":number|null}
+- For a single-amount line set amount and leave qty/price null.
+- sub is the subtotal only if it is written on the note, else null.
+- sure=false if any digit on that line is hard to read.
+List lines in reading order (left column top to bottom, then right column).`;
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return out({ error: 'method' }, 405);
+  if (!KEY) return out({ error: 'nokey' }, 500);
+  // 是不是网站里登录的人、在不在人员名单里
+  const auth = req.headers.get('authorization') || '', apikey = req.headers.get('apikey') || '', base = Deno.env.get('SUPABASE_URL') || '';
+  try {
+    const u = await fetch(base + '/auth/v1/user', { headers: { authorization: auth, apikey } });
+    if (!u.ok) return out({ error: 'login' }, 401);
+    const uid = (await u.json()).id;
+    const m = await fetch(base + '/rest/v1/members?select=uid&uid=eq.' + encodeURIComponent(uid), { headers: { authorization: auth, apikey } });
+    const rows = m.ok ? await m.json() : [];
+    if (!Array.isArray(rows) || !rows.length) return out({ error: 'member' }, 403);
+  } catch (_e) { return out({ error: 'login' }, 401); }
+  let img = '';
+  try { img = String((await req.json()).img || ''); } catch (_e) {}
+  if (!img || img.length > 8_000_000) return out({ error: 'img' }, 400);
+  const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: PROMPT }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
+  let last = 'none';
+  for (const mdl of await models()) {
+    const r = await fetch(G + 'models/' + mdl + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body });
+    if (r.status === 429) { last = 'quota'; continue; } // 这个模型今天的免费次数用完了，换下一个
+    if (!r.ok) { last = 'http' + r.status; continue; }
+    const j = await r.json();
+    const t = ((j.candidates || [])[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('');
+    try { const o = JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, '')); return out({ ok: true, model: mdl, lines: o.lines || [], total: o.total ?? null }); }
+    catch (_e) { last = 'parse'; continue; }
+  }
+  return out({ error: last }, last === 'quota' ? 429 : 502);
+});
