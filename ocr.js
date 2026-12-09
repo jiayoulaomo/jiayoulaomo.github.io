@@ -176,6 +176,7 @@
     return readTess(img, opts);
   }
   window.__ppWords = ppWords;
+  window.__ocrWarm = () => { if (!ppBad) pp().catch(() => {}); };
 
   async function readTess(img, opts) {
     const w = await worker(); let all = [];
