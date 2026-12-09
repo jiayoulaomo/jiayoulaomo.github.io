@@ -832,6 +832,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 body.scwon{padding-top:var(--scwh,0px)}
 body.scwon .sheet,body.scwon .finder{padding-top:var(--scwh,0px)}
 body.scwon .sheet-bar{top:0}
+#gunt{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;max-width:calc(100vw - 24px);background:#15181b;color:#fff;font:600 15px/1.35 var(--font-body);padding:10px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:pre-line;text-align:center}#gunt.err{background:#7a1f1f}#gunt[hidden]{display:none}
 .scbox,#scw .scwaim{--ac:rgba(255,255,255,.95);position:absolute;pointer-events:none;border:0;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.32);
   background:linear-gradient(var(--ac),var(--ac)) left top/34px 5px,linear-gradient(var(--ac),var(--ac)) left top/5px 34px,linear-gradient(var(--ac),var(--ac)) right top/34px 5px,linear-gradient(var(--ac),var(--ac)) right top/5px 34px,linear-gradient(var(--ac),var(--ac)) left bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) left bottom/5px 34px,linear-gradient(var(--ac),var(--ac)) right bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) right bottom/5px 34px;background-repeat:no-repeat}
 .scbox{left:7%;right:7%;top:16%;height:38%}
@@ -1217,6 +1218,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="sheet-bar"><button class="btn" id="ohback" type="button">返回</button><span class="t">已开的单</span></div>
 <div class="finder-body"><div class="locpick" id="ohtabs"></div><div id="ohlist" style="display:grid;gap:10px"></div></div>
 </div>
+<div id="gunt" role="status" hidden></div>
 <div id="scw" hidden><button id="scwx" type="button" aria-label="关闭">✕</button><div class="scwcam" style="position:relative"><video id="scwv" autoplay playsinline muted></video><div class="scwaim"></div></div><div class="scwfoot"><div id="scwst" role="status"></div><div class="scwb"><button id="scwread" class="pri" type="button">读一下</button><button id="scwshot" class="pri" type="button" hidden>拍一张</button></div></div><div class="scwb2"><button id="scwallow" type="button" hidden style="flex:1 1 100%;height:34px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 13px var(--font-body)">允许 Claude 识图</button></div><div class="scwb2" id="scwb2"></div><input id="scwfile" type="file" accept="image/*" capture="environment" hidden></div>
 <div id="scan" hidden><button id="scx" type="button">✕ 退出</button><video id="scv" autoplay playsinline muted hidden></video><div id="scerr" hidden></div><div class="scbox" hidden></div><div id="scprev" hidden><div class="scpv"><div class="scpvimg"></div><div class="scpvinfo"><b class="c"></b><span class="p"></span></div><div class="scpvbtns"><button class="btn" id="scpvx" type="button">关</button><button class="btn primary" id="scpvadd" type="button">进单</button></div></div></div><div class="scbar"><div id="scstat" role="status"></div><div id="sccands" hidden></div><div class="scbtns"><button class="btn primary" id="scread" type="button" hidden>读编码</button><label class="scau" hidden><input type="checkbox" id="scauto">自动读</label><button class="btn primary" id="scphoto" type="button" style="flex:1;min-height:56px;font-size:18px">拍一张</button><button class="btn" id="scallow" type="button" hidden>允许 Claude</button><button class="btn" id="scdone" type="button">完成</button></div></div><input id="scfile" type="file" accept="image/*" capture="environment" hidden></div>
 <div class="finder" id="ord" hidden>
@@ -5769,8 +5771,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function aimCoarse(a) { const o = new Float32Array(288); for (let y = 0; y < 48; y++) for (let x = 0; x < 96; x++) o[((y >> 2) * 24) + (x >> 2)] += a[y * 96 + x] / 16; return o; }
   // 有没有字：横着看，明暗跳变多的地方才像字（空墙、一片布不会读）
   function aimText(a) { let n = 0; for (let y = 0; y < 48; y++) for (let x = 1; x < 96; x++) if (Math.abs(a[y * 96 + x] - a[y * 96 + x - 1]) > 16) n++; return n / (48 * 95) > 0.02; }
-  function aimFrame(v, box) { return new Promise((res) => { const r = aimRect(v, box), c = document.createElement('canvas'); let k = Math.min(1, 1400 / Math.max(r.sw, r.sh || 1)); if (r.sw * k < 900) k = Math.min(2.5, 900 / Math.max(1, r.sw)); c.width = Math.max(1, Math.round(r.sw * k)); c.height = Math.max(1, Math.round(r.sh * k)); c.getContext('2d').drawImage(v, r.sx, r.sy, r.sw, r.sh, 0, 0, c.width, c.height); c.toBlob(res, 'image/jpeg', 0.9); }); }
+  function aimFrame(v, box, rot) { return new Promise((res) => { const r = aimRect(v, box), c = document.createElement('canvas'); let k = Math.min(1, 1400 / Math.max(r.sw, r.sh || 1)); if (r.sw * k < 900) k = Math.min(2.5, 900 / Math.max(1, r.sw)); const W = Math.max(1, Math.round(r.sw * k)), H = Math.max(1, Math.round(r.sh * k)); rot = rot || 0; c.width = rot % 180 ? H : W; c.height = rot % 180 ? W : H; const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180); g.drawImage(v, r.sx, r.sy, r.sw, r.sh, -W / 2, -H / 2, W, H); c.toBlob(res, 'image/jpeg', 0.9); }); }
   // 自动读的节奏：每 0.25 秒看一眼
+  const AIM_SEQ = [[0, 0], [0, 180], [1, 0], [0, 90], [0, 270], [1, 180]];
   function aimAuto(o) {
     const A = { prev: null, stable: 0, lock: false, mv: 0, nt: 0, fails: 0, next: 0, busy: false };
     A.reset = () => { A.prev = null; A.lock = false; A.mv = A.nt = 0; A.stable = 0; A.fails = 0; A.next = 0; o.box().classList.remove('ready', 'busy'); };
@@ -5786,9 +5789,11 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       box.classList.add('ready');
       if (A.stable < 1 || Date.now() < A.next || !o.can()) return;
       A.busy = true; box.classList.add('busy');
-      let hit = false; try { hit = await o.read(await aimFrame(v, A.fails % 2 ? null : box)); } catch (e) {} // 没读到的话，下一次换整个画面读（编码可能不在框里）
+      // 没读到就轮流换：正着读框里 → 倒过来 → 整个画面 → 横过来（左、右）→ 整个画面倒过来；吊牌倒着、横着拿也能读
+      const [full, rot] = AIM_SEQ[A.fails % AIM_SEQ.length];
+      let hit = false; try { hit = await o.read(await aimFrame(v, full ? null : box, rot)); } catch (e) {}
       A.busy = false; box.classList.remove('busy');
-      if (hit) { A.lock = true; A.fails = 0; box.classList.remove('ready'); } else { A.fails++; A.next = Date.now() + (A.fails < 4 ? 400 : 2000); }
+      if (hit) { A.lock = true; A.fails = 0; box.classList.remove('ready'); } else { A.fails++; A.next = Date.now() + (A.fails < AIM_SEQ.length ? 150 : A.fails < AIM_SEQ.length * 2 ? 400 : 2000); }
     };
     return A;
   }
@@ -5967,6 +5972,42 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     hst(`从手写单读到 ${got.length} 行、共 ${pcs} 件，${totTxt}。` + (linked ? `（${linked} 行认出了编码）` : '') + '请对照原图核对，没编码的行把编码补上，就会出现图库里的图。', !!R.tot && !R.ok);
   });
   $('scdone').addEventListener('click', scClose);
+  // ---- 扫描机（扫码枪）：USB/蓝牙的扫描机就像一个打字很快的键盘，扫一下会“打”出编码再按回车 ----
+  // 在开单页（或开单扫描开着）：直接加进这一单；在别的页面：打开那一款。不用先点哪个框。
+  let gunTT = 0;
+  function gunToast(t, err) { const g = $('gunt'); g.textContent = t; g.classList.toggle('err', !!err); g.hidden = false; clearTimeout(gunTT); gunTT = setTimeout(() => { g.hidden = true; }, err ? 4500 : 2500); }
+  function gunCode(raw) {
+    const code = String(raw).trim().slice(0, 60), key = norm(code); if (key.length < 3) return;
+    let it = scExact(code) || (BCM[key] ? scExact(BCM[key]) : null); let cands = [];
+    if (!it && !isBar(code)) { const r = codeResolve([code]); it = r.it; cands = r.cands || []; }
+    const ordOpen = !$('ord').hidden || !$('scan').hidden;
+    if (ordOpen && (db && canWrite)) {
+      if (!it) { if (cands.length && !$('ord').hidden) { $('oq').value = code; renderOres(); try { $('oq').scrollIntoView({ block: 'center' }); } catch (e) {} } gunToast(cands.length ? `扫到 ${code}，图库里有 ${cands.length} 款像的\n已经列在开单页上面，点一下哪款就加进去` : `扫到 ${code}，图库里没有这个编码`, !cands.length); return; }
+      scAdd(E(it).code, true); if (!$('ord').hidden) { try { renderOrd(); renderTabs(); } catch (e) {} }
+      const D = curDraft(), ln = D.lines.find((l) => l.item === it.id); gunToast(`${E(it).code} ×${ln ? ln.q : 1}　${priceText(E(it).price)}`); return;
+    }
+    if (it) { gunToast(`${E(it).code}　${priceText(E(it).price)}`); if (!$('finder').hidden) closeFinder(); location.hash = encodeURIComponent(it.id); return; }
+    if (cands.length) { gunToast(`扫到 ${code}，像这几款，点一下打开`); openFinder(); $('fshot').hidden = true; $('fsim').hidden = true; showCodes(cands, `扫到 ${code}，可能是这些`); return; }
+    gunToast(`扫到 ${code}，图库里没有这个编码`, true);
+  }
+  { const K = { buf: '', t: 0, n: 0, el: null, v0: '' };
+    document.addEventListener('keydown', (ev) => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
+      const now = performance.now(), el = ev.target && ev.target.closest ? ev.target.closest('input, textarea, select, [contenteditable]') : null;
+      if (ev.key === 'Enter') {
+        const fast = K.buf.length >= 3 && K.n >= K.buf.length - 1 && now - K.t < 120;
+        const code = K.buf; K.buf = ''; K.n = 0;
+        if (!fast) return;
+        // 扫描机打进了某个输入框（比如搜索框）：把它打进去的字撤掉，按扫码处理
+        if (el && el.id === 'scin') return; // 旧的扫码框自己处理
+        if (el && 'value' in el && K.el === el && el.value.endsWith(code)) { el.value = el.value.slice(0, el.value.length - code.length); el.dispatchEvent(new Event('input', { bubbles: true })); }
+        ev.preventDefault(); gunCode(code); return;
+      }
+      if (ev.key.length !== 1) return;
+      if (now - K.t > 50) { K.buf = ''; K.n = 0; } else K.n++;
+      K.buf += ev.key; K.t = now; K.el = el;
+    }, true);
+  }
   $('scpvx').addEventListener('click', scPrevClose);
   $('scpvadd').addEventListener('click', () => { const x = SC.pv; scPrevClose(); if (x) { scAdd(E(x).code, true); $('sccands').hidden = true; $('sccands').textContent = ''; } });
   $('scx').addEventListener('click', scClose);
