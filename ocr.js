@@ -109,9 +109,9 @@
     return ppP;
   }
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  async function ppDet(P, src) {
-    const W = src.width, H = src.height, big = Math.max(W, H);
-    let r = big > 960 ? 960 / big : 1; if (big * r < 640) r = 640 / big;
+  async function ppDet(P, src, dmax) {
+    const W = src.width, H = src.height, big = Math.max(W, H), DM = dmax || 960;
+    let r = big > DM ? DM / big : 1; if (big * r < 640) r = 640 / big;
     const w = Math.max(32, Math.round(W * r / 32) * 32), h = Math.max(32, Math.round(H * r / 32) * 32);
     const c = cv(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, w, h);
     const px = g.getImageData(0, 0, w, h).data, n = w * h, x = new Float32Array(3 * n);
@@ -152,11 +152,11 @@
     }
     return { t, c: pn ? ps / pn : 0 };
   }
-  async function ppWords(img, signal, quick) {
+  async function ppWords(img, signal, quick, dmax) {
     const P = await pp(); const bm = await createImageBitmap(img);
     const big = Math.max(bm.width, bm.height), k = big > 1600 ? 1600 / big : 1;
     const src = cv(Math.round(bm.width * k), Math.round(bm.height * k)); src.getContext('2d').drawImage(bm, 0, 0, src.width, src.height); try { bm.close(); } catch (e) {}
-    let boxes = await ppDet(P, src);
+    let boxes = await ppDet(P, src, dmax);
     if (boxes.length > (quick ? 30 : 60)) { const keep = new Set(boxes.slice().sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1])).slice(0, quick ? 30 : 60)); boxes = boxes.filter((b) => keep.has(b)); }
     const ws = [];
     for (const b of boxes) {
@@ -176,6 +176,7 @@
     return readTess(img, opts);
   }
   window.__ppWords = ppWords;
+  window.__ppBoxes = async (img, dmax) => { const P = await pp(); const bm = await createImageBitmap(img); const big = Math.max(bm.width, bm.height), k = big > 1600 ? 1600 / big : 1; const src = cv(Math.round(bm.width * k), Math.round(bm.height * k)); src.getContext('2d').drawImage(bm, 0, 0, src.width, src.height); try { bm.close(); } catch (e) {} return ppDet(P, src, dmax); };
   window.__ocrWarm = () => { if (!ppBad) pp().catch(() => {}); };
 
   async function readTess(img, opts) {

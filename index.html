@@ -5728,6 +5728,113 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('oscan').addEventListener('click', scBurst);
   $('oscan2').addEventListener('click', scBurst); // 开单页里的扫描：扫到的直接加进这一单
   // 手写单：拍照 → 认出每一行的“价格 x 件数”（有编码也认），加进这一单；编码以后再补，补上就会连到图库的图
+  // ---- 手写单：一行一般是“件数 x 单价 = 小计”。用乘法对不对得上来纠正认错的字 ----
+  const HAND_MAP = { o: '0', O: '0', Q: '0', D: '0', d: '0', U: '0', '°': '0', l: '1', I: '1', i: '1', '|': '1', '!': '1', j: '1', J: '1', L: '1', t: '1', T: '1', '(': '1', ')': '1', '[': '1', ']': '1', '/': '1', z: '2', Z: '2', s: '5', S: '5', b: '6', G: '6', B: '8', '&': '8', q: '9', g: '9', y: '4', Y: '4', A: '4' };
+  function handNorm(t) {
+    let o = '';
+    for (const ch of String(t)) {
+      if (/\d/.test(ch)) o += ch;
+      else if (/[xX×✕✖*＊+rk]/.test(ch)) o += 'x';
+      else if (/[=\-~—–:]/.test(ch)) o += '=';
+      else if (/[\s,.'`"^_]/.test(ch)) o += ' ';
+      else if (HAND_MAP[ch]) o += HAND_MAP[ch];
+      else o += '?';
+    }
+    return o.replace(/\s+/g, ' ').trim();
+  }
+  // 编辑距离：? 能当任何数字；多一个/少一个“1”只算半个错（手写的 1 常常认丢）
+  function handDist(s, t) {
+    const m = s.length, n = t.length, d = []; for (let i = 0; i <= m; i++) { d.push(new Array(n + 1).fill(0)); d[i][0] = i ? d[i - 1][0] + (s[i - 1] === '1' ? 0.5 : 1) : 0; }
+    for (let j = 1; j <= n; j++) d[0][j] = d[0][j - 1] + (t[j - 1] === '1' ? 0.5 : 1);
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      const a = s[i - 1], b = t[j - 1];
+      d[i][j] = Math.min(d[i - 1][j - 1] + (a === b || a === '?' ? 0 : 1), d[i - 1][j] + (a === '1' || a === '?' ? 0.5 : 1), d[i][j - 1] + (b === '1' ? 0.5 : 1));
+    }
+    return d[m][n];
+  }
+  function handSolve(raw) {
+    const n = handNorm(raw).replace(/^[?\s=x]+|[?\s=x]+$/g, '');
+    const D = n.replace(/[^0-9?]/g, ''); if (D.replace(/\?/g, '').length < 4) return null;
+    const ix = n.indexOf('x'), ie = n.lastIndexOf('=');
+    const segs = ix > 0 && ie > ix ? [n.slice(0, ix), n.slice(ix + 1, ie), n.slice(ie + 1)].map((x) => x.replace(/[^0-9?]/g, '')) : null;
+    const nums = (s) => { const q = s.indexOf('?'); if (q < 0) return s && s[0] !== '0' ? [Number(s)] : []; const r = []; for (let k = 0; k <= 9; k++) r.push(...nums(s.slice(0, q) + k + s.slice(q + 1))); return r; };
+    const cand = new Set(), add = (a, b) => { if (a > 0 && b > 0 && Number.isInteger(a) && Number.isInteger(b)) cand.add(Math.min(a, b) + '|' + Math.max(a, b)); };
+    const pre = [], qs = (D.match(/\?/g) || []).length; if (qs > 2 || (!segs && qs)) return null;
+    for (let la = 1; la <= 3 && la < D.length; la++) for (const a of nums(D.slice(0, la))) {
+      pre.push(a);
+      for (let lb = 1; lb <= 4 && la + lb < D.length; lb++) for (const b of nums(D.slice(la, la + lb))) add(a, b);
+    }
+    // 从小计反推：小计读对了、乘数里有一个认错
+    const tails = []; for (const S of [D, D.slice(0, -1)]) for (let lc = 2; lc <= 5 && lc < S.length; lc++) tails.push(S.slice(S.length - lc)); if (segs) tails.push(segs[2], segs[2].slice(0, -1), segs[2].slice(1));
+    for (const tl of tails) for (const c of nums(tl)) for (const a of pre) if (c % a === 0) add(a, c / a);
+    if (segs) for (const a of nums(segs[0])) for (const b of nums(segs[1])) add(a, b);
+    const all = [];
+    for (const k of cand) {
+      const [q, p] = k.split('|').map(Number), c = q * p;
+      if (q > 500 || p < 20 || p > 3000) continue;
+      for (const [x, y] of [[q, p], [p, q]]) {
+        const dc = segs ? handDist(segs[2], String(c)) : 0, dist = segs ? handDist(segs[0], String(x)) + handDist(segs[1], String(y)) + dc : handDist(D, String(x) + y + c);
+        all.push({ q, price: p, sub: c, dist, dc });
+      }
+    }
+    const L = D.length, lim = L >= 9 ? 1.5 : L >= 6 ? 1 : 0.5;
+    const ok = all.filter((x) => x.dist <= lim).sort((x, y) => x.dist - y.dist || x.dc - y.dc), seen = new Set(), alts = [];
+    for (const x of ok) { const k = x.q + 'x' + x.price; if (!seen.has(k)) { seen.add(k); alts.push(x); } }
+    return alts.length ? Object.assign({}, alts[0], { alts: alts.slice(0, 4) }) : null;
+  }
+  function handRows(words) {
+    const ws = words.filter((w) => String(w.text).trim()).map((w) => ({ t: String(w.text), x: w.x || 0, y: w.y || 0, h: Math.max(1, w.h || 1) })).sort((a, b) => a.y - b.y);
+    const rows = [];
+    for (const w of ws) { const r = rows.find((r) => Math.abs(r.y - w.y) < Math.max(r.h, w.h) * 0.6); if (r) { r.ws.push(w); r.h = Math.max(r.h, w.h); } else rows.push({ y: w.y, h: w.h, ws: [w] }); }
+    return rows.map((r) => { r.ws.sort((a, b) => a.x - b.x); return { y: r.y, h: r.h, ws: r.ws.map((w) => w.t), t: r.ws.map((w) => w.t).join(' ') }; });
+  }
+  // 一张图读一遍：每行解出“件数 x 单价 = 小计”，再找单子上写的合计（$ 开头那行）
+  function handPass(rows) {
+    const lines = [], tots = [];
+    for (const r of rows) {
+      let s = handSolve(r.t);
+      // 整行解不出：可能别的行的碎字混进来了，试试这一行里连着的几段
+      if (!s && r.ws && r.ws.length > 1) for (let i = 0; i < r.ws.length && !s; i++) for (let j = r.ws.length; j > i && !s; j--) { if (i === 0 && j === r.ws.length) continue; s = handSolve(r.ws.slice(i, j).join(' ')); }
+      if (s) { lines.push(Object.assign(s, { y: r.y, h: r.h, raw: r.t })); continue; }
+      const m = /\$\s*([0-9OoIlSsq,.\s]{3,9})/.exec(r.t); if (m) { const v = handNorm(m[1]).replace(/[^0-9?]/g, ''); if (v && !v.includes('?')) tots.push(Number(v)); continue; }
+      if (!/[=]/.test(r.t)) { const g = handParse(r.t); if (g && /^\D*\d+\s*[xX×*]\s*\d+\D*$/.test(r.t.trim())) lines.push({ q: g.q, price: g.price, sub: g.q * g.price, dist: 1, alts: [], y: r.y, h: r.h, raw: r.t, loose: true }); }
+    }
+    const sum = lines.reduce((t, l) => t + l.sub, 0), tot = tots.find((v) => v === sum) || tots[0] || 0;
+    return { lines, tot, sum, ok: !!tot && tot === sum };
+  }
+  // 合计对不上时：看能不能只换一行的“第二可能”就对上
+  function handFix(P) {
+    if (!P.tot || P.ok) return P;
+    const diff = P.tot - P.sum;
+    for (const l of P.lines) for (const a of l.alts || []) if (a.sub - l.sub === diff) { Object.assign(l, { q: a.q, price: a.price, sub: a.sub }); P.sum = P.tot; P.ok = true; return P; }
+    return P;
+  }
+  async function handRot(file, deg) {
+    const bm = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bm.width, bm.height)), W = Math.round(bm.width * k), H = Math.round(bm.height * k);
+    const c = document.createElement('canvas'); c.width = deg % 180 ? H : W; c.height = deg % 180 ? W : H; const g = c.getContext('2d');
+    g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180); g.drawImage(bm, -W / 2, -H / 2, W, H); try { bm.close(); } catch (e) {}
+    return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
+  }
+  // 手写单整个读：先猜纸是不是横着拍的，换方向读，读得最多的那个方向为准；合计对不上再细读一遍
+  async function handRead(file, say) {
+    let order = [0, 180, 270, 90];
+    try { const B = (await window.__ppBoxes(await handRot(file, 0))).map((b) => [b[2] - b[0], b[3] - b[1]]).sort((a, b) => b[0] * b[1] - a[0] * a[1]); const big = B.slice(0, Math.max(3, Math.ceil(B.length * 0.4))).map((b) => b[1] / Math.max(1, b[0])).sort((a, b) => a - b); if (big.length && big[big.length >> 1] > 1.3) order = [270, 90, 0, 180]; } catch (e) {} // 字一列列竖着 = 纸是横着拍的
+    let best = null, bestRot = 0, bestImg = null, n = 0;
+    for (const rot of order) {
+      n++; if (n > 1) say(`换个方向再读…（${n}/4）`);
+      const img = await handRot(file, rot), P = handFix(handPass(handRows(await window.__ppWords(img, null, false, 960))));
+      if (!best || P.lines.length + (P.ok ? 1 : 0) > best.lines.length + (best.ok ? 1 : 0)) { best = P; bestRot = rot; bestImg = img; }
+      if (P.ok || P.lines.length >= 3 || (n >= 2 && best.lines.length >= 2)) break;
+    }
+    if (best && !best.ok && best.lines.length) {
+      say('再仔细读一遍…');
+      const P2 = handPass(handRows(await window.__ppWords(bestImg, null, false, 1600)));
+      for (const l of P2.lines) { const o = best.lines.find((x) => Math.abs(x.y - l.y) < Math.max(x.h, l.h) * 0.6); if (!o) best.lines.push(l); else if (l.dist < o.dist) Object.assign(o, l); }
+      best.lines.sort((a, b) => a.y - b.y); if (!best.tot && P2.tot) best.tot = P2.tot;
+      best.sum = best.lines.reduce((t, l) => t + l.sub, 0); best.ok = !!best.tot && best.tot === best.sum;
+    }
+    return best ? handFix(best) : { lines: [], tot: 0, sum: 0, ok: false };
+  }
   function handLines(words) {
     const ws = words.filter((w) => String(w.text).trim()).map((w) => ({ t: String(w.text), x: w.x || 0, y: w.y || 0, h: Math.max(1, w.h || 1) })).sort((a, b) => a.y - b.y);
     const rows = [];
@@ -5752,19 +5859,20 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const hst = (t, err) => { $('ohst').textContent = t || ''; $('ohst').classList.toggle('err', !!err); };
     const D = curDraft(); hst('正在读手写单…（第一次要下载识别程序，稍等）');
     try { const u = URL.createObjectURL(f); $('ohandimg').src = u; $('ohandv').hidden = false; } catch (e) {}
-    let words = [];
-    try { if (!window.__ppWords) throw new Error('no ocr'); words = await window.__ppWords(f); } catch (e) { hst('这台手机读不了手写单（识别程序没下载成功），请检查网络后再试。', true); return; }
-    const got = handLines(words).map(handParse).filter(Boolean);
-    if (!got.length) { hst('没认出“价格 x 件数”。拍清楚一点、正一点再试；也可以对照原图手动加。', true); return; }
+    let R;
+    try { if (!window.__ppWords) throw new Error('no ocr'); R = await handRead(f, (s) => hst(s)); } catch (e) { hst('这台手机读不了手写单（识别程序没下载成功），请检查网络后再试。', true); return; }
+    const got = R.lines;
+    if (!got.length) { hst('没认出“件数 x 单价 = 小计”。拍清楚一点、正一点再试；也可以对照原图手动加。', true); return; }
     let linked = 0;
     for (const g of got) {
-      const it = g.code ? scExact(g.code) : null;
+      let it = null; for (const tok of String(g.raw || '').split(/\s+/)) { const k = tok.replace(/^[^A-Za-z0-9#]+|[^A-Za-z0-9#]+$/g, ''); if (k.length >= 3 && /[A-Za-z]/.test(k) && /\d/.test(k)) { it = scExact(k); if (it) break; } }
       if (it) { const { ln } = lineFor(D.lines, it); ln.q = (ln.q || 0) + g.q; ln.price = g.price; linked++; }
-      else D.lines.push({ k: newLineKey(), item: '', code: g.code, price: g.price, q: g.q });
+      else D.lines.push({ k: newLineKey(), item: '', code: '', price: g.price, q: g.q });
     }
     saveOrd(); renderOrd(); renderTabs(); try { updTotals(); } catch (e) {}
-    const pcs = got.reduce((t, g) => t + g.q, 0);
-    hst(`从手写单读到 ${got.length} 行、共 ${pcs} 件` + (linked ? `（${linked} 行认出了编码）` : '') + '。请对照原图核对价格和件数，没编码的行把编码补上，就会出现图库里的图。');
+    const pcs = got.reduce((t, g) => t + g.q, 0), money = (v) => '$' + Number(v).toLocaleString('en-US');
+    const totTxt = R.ok ? `合计 ${money(R.sum)}，跟单子上写的一样 ✓` : R.tot ? `读到的加起来 ${money(R.sum)}，单子上写的合计是 ${money(R.tot)}，差 ${money(Math.abs(R.tot - R.sum))}，可能有一行没读出来或读错了` : `合计 ${money(R.sum)}`;
+    hst(`从手写单读到 ${got.length} 行、共 ${pcs} 件，${totTxt}。` + (linked ? `（${linked} 行认出了编码）` : '') + '请对照原图核对，没编码的行把编码补上，就会出现图库里的图。', !!R.tot && !R.ok);
   });
   $('scdone').addEventListener('click', scClose);
   $('scx').addEventListener('click', scClose);
