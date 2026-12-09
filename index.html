@@ -1688,7 +1688,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     b.addEventListener('click', () => { l.hidden = !l.hidden; b.textContent = l.hidden ? `看 ${phs.length} 次改价` : '收起'; });
     w.append(b, l); return w;
   }
-  const phEntry = (from, to, via) => ({ from, to, d: today(), at: new Date().toISOString(), via, who: ME || '' });
+  const phEntry = (from, to, via, at) => ({ from, to, d: at ? localDate(at) : today(), at: at || new Date().toISOString(), via, who: ME || '' });
+  // 上传时间：新上传的 id 里带着上传那一刻的时间（u-时间戳…），合并、修改都不会变
+  function upTime(x) { const m = /^u-([0-9a-z]{8})/.exec(String(x && x.id || '')); if (m) { const t = parseInt(m[1], 36); if (t > 1.6e12 && t < 2.2e12) return new Date(t).toISOString(); } const d = x && x.up ? UPL.get(x.id) || {} : {}; return String(d.up_at || d.at || (x && x.at) || ''); }
   async function setPrice(it, p, via) {
     const old = E(it).price;
     if (it.up) { let u = Object.assign({}, UPL.get(it.id) || {}); u.price = p; u.ph = (Array.isArray(u.ph) ? u.ph : []).concat([phEntry(old, p, via)]).slice(-50); u = rvMark(it.id, u); await db.collection('items').doc(it.id).set(u); UPL.set(it.id, u); }
@@ -1742,26 +1744,26 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const prSel = document.querySelector('input[name="mgpr"]:checked'), useNewPrice = prSel ? prSel.value === 'new' : false;
     $('mgok').disabled = true; $('mgst').textContent = '正在合并…';
     try {
-      const now = new Date().toISOString(), un = UPL.get(nw.id) || {};
+      const now = new Date().toISOString(), un = UPL.get(nw.id) || {}, upAt = upTime(nw) || now; // 价格记录按新图的上传时间，不按合并时间
       if (useNewImg || useNewPrice) {
         const old = E(t).price, np = MG.np;
         if (t.up) {
           let u = Object.assign({}, UPL.get(t.id) || {});
           if (useNewImg) { u.asset = un.asset; u.w = un.w || nw.w; u.h = un.h || nw.h; u.noimg = false; u.img_at = now; delete u.asset0; delete u.tagP; }
-          if (useNewPrice) { u.price = np; u.ph = (Array.isArray(u.ph) ? u.ph : []).concat([phEntry(old, np, '二合一')]).slice(-50); }
+          if (useNewPrice) { u.price = np; u.ph = (Array.isArray(u.ph) ? u.ph : []).concat([phEntry(old, np, '二合一', upAt)]).slice(-50); }
           u = rvMark(t.id, u); await db.collection('items').doc(t.id).set(u); UPL.set(t.id, u);
           if (useNewImg) { t.asset = u.asset; t.w = u.w; t.h = u.h; }
         } else {
           let e = Object.assign({}, EDITS.get(t.id) || {}); e.at = now;
           if (useNewImg) { e.img = { asset: un.asset, w: un.w || nw.w, h: un.h || nw.h }; e.img_at = now; }
-          if (useNewPrice) { e.price = np; e.ph = (Array.isArray(e.ph) ? e.ph : []).concat([phEntry(old, np, '二合一')]).slice(-50); }
+          if (useNewPrice) { e.price = np; e.ph = (Array.isArray(e.ph) ? e.ph : []).concat([phEntry(old, np, '二合一', upAt)]).slice(-50); }
           const prevE = EDITS.get(t.id); e = rvMark(t.id, e);
           if (useNewImg && !e.rv && !BLEDGER) e = Object.assign({}, e, { rv: { who: ME || '', at: now, prev: rvStrip(prevE) || {}, nw: 0 } }); // 图库原有的款换图都进待审批
           await db.collection('edits').doc(t.id).set(e); EDITS.set(t.id, e);
         }
         if (useNewImg && BLOBS.get(nw.id)) BLOBS.set(t.id, BLOBS.get(nw.id));
       }
-      const d = rvMark(nw.id, Object.assign({}, un, { deleted: true, merged: t.id, at: now }));
+      const d = rvMark(nw.id, Object.assign({}, un, { deleted: true, merged: t.id, up_at: un.up_at || upAt, at: now }));
       await db.collection('items').doc(nw.id).set(d); UPL.set(nw.id, d);
       logAct('二合一', t, `${useNewImg ? '用了新图' : '用原图'}${useNewPrice ? '，价格改成 ' + priceText(MG.np) : ''}`);
       $('mgp').hidden = true; MG = null; dirty = false; chips(); run(true);
@@ -1836,7 +1838,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const out = [];
     for (const x of its) {
       const ex = E(x), d = (x.up ? UPL.get(x.id) : EDITS.get(x.id)) || {}, ph = Array.isArray(d.ph) ? d.ph : [];
-      const p0 = ph.length ? ph[0].from : ex.price, when = x.up ? String(d.at || x.at || '') : '';
+      const p0 = ph.length ? ph[0].from : ex.price, when = x.up ? upTime(x) : '';
       const label = (x.up ? (d.merged ? '新上传（已二合一）' : x.asset ? '新上传' : '开单/入库时新建') : '图库原有') + (x === it ? '' : '·另一张图');
       out.push({ t: when || ex.date || '0000', day: when ? localDate(when) : (ex.date || '日期不明'), tm: when ? hhmm(when) : '', text: `${priceText(p0)}　${label}` });
       for (const h of ph) out.push({ t: h.at || h.d || '', day: h.at ? localDate(h.at) : (h.d || ''), tm: h.at ? hhmm(h.at) : '', text: `${priceText(h.from)} → ${priceText(h.to)}　${h.via || '改价'}` + (h.who && NICK[h.who] ? `（${NICK[h.who]}）` : '') + (x === it ? '' : '·另一张图') });
