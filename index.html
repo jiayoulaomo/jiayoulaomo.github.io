@@ -4351,7 +4351,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   setInterval(() => { if (prnHostOn() && db && !PQ.unsub && !BLEDGER) prnHostStart(); }, 4000); // 平板打开网站、登录好以后自动开始接打印
   $('plrm').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnRemote({ kind: 'list', lines: L.slice(0, 300), plain: plPlain() }, $('plst')); });
   $('sliprm').addEventListener('click', () => { if (SLIP) prnRemote({ kind: 'slip', S: SLIP }, $('slipstat')); });
-  $('oprint').addEventListener('click', () => prnSlip(SLIP, $('oprst'), true));
+  // 开单页“打印小票”：这台就是接小票机的平板就直接打；别的手机默认发给店里平板打
+  $('oprint').addEventListener('click', () => { if (!SLIP) return; if (prnHostOn() && navigator.usb) prnSlip(SLIP, $('oprst'), true); else prnRemote({ kind: 'slip', S: SLIP }, $('oprst')); });
   try { $('prnwsel').value = localStorage.getItem('prnW') === '58' ? '58' : '80'; } catch (e) {}
   $('prnwsel').addEventListener('change', () => { try { localStorage.setItem('prnW', $('prnwsel').value); } catch (e) {} });
   // 打印小票：叫出手机/电脑的打印，只打这张小票；打不开就提示存图片再用打印机的 App 打
