@@ -40,7 +40,7 @@
           .subscribe((st) => onStatus && onStatus(st));
       },
       async putMany(ns, rows) { for (let i = 0; i < rows.length; i += 200) chk(await sb.from('docs').upsert(rows.slice(i, i + 200).map((r) => ({ ns, col: r.col, id: r.id, data: r.data, upd: new Date().toISOString() })))); },
-      async uploadAs(name, blob) { chk(await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000', upsert: true })); },
+      async uploadAs(name, blob) { const r = await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000', upsert: false }); if (r.error && !/exist|duplicate|409/i.test(String(r.error.message || '') + ' ' + String(r.error.statusCode || r.error.status || ''))) throw r.error; }, // 已经传过的同一张照片就跳过
       async ping() { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000); try { const r = await sb.from('docs').select('id').limit(1).abortSignal(c.signal); if (r.error && /fetch|network|abort/i.test(String(r.error.message))) throw r.error; } finally { clearTimeout(t); } },
       async members() { const r = await sb.rpc('members_full'); if (!r.error && Array.isArray(r.data) && r.data.length) return r.data; return chk(await sb.from('members').select('uid,name,is_owner,perms,at').order('at')) || []; }, // 邮箱只有老板拿得到
       async rpc(name, args) { return chk(await sb.rpc(name, args)); },
