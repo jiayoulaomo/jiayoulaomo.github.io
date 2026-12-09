@@ -175,6 +175,12 @@ revoke insert, update, delete, truncate on public.docs from anon;
 -- ========== 3. 图片（新上传的照片，原图不压缩） ==========
 insert into storage.buckets (id, name, public) values ('assets', 'assets', true)
   on conflict (id) do update set public = true;
+drop policy if exists assets_read on storage.objects;
+drop policy if exists assets_upd on storage.objects;
+create policy assets_read on storage.objects for select using (bucket_id = 'assets');
+create policy assets_upd on storage.objects for update to authenticated
+  using (bucket_id = 'assets' and (public.my_perms() && public.write_perms() or 'owner' = any(public.my_perms())))
+  with check (bucket_id = 'assets' and (public.my_perms() && public.write_perms() or 'owner' = any(public.my_perms())));
 drop policy if exists assets_up on storage.objects;
 drop policy if exists assets_del on storage.objects;
 create policy assets_up on storage.objects for insert to authenticated
