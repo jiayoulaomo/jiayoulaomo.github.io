@@ -1,0 +1,47 @@
+// 离线缓存：图库原图、上传的照片、识别程序存在手机里；网页本身优先拿最新的
+const V = 'v1';
+const IMG = 'imgs-v1', BLOBS = 'blobs-v1', LIB = 'lib-v1', SHELL = 'shell-' + V;
+const SHELL_FILES = ['./', 'index.html', 'ledger.html', 'config.js', 'supa.js', 'ocr.js', 'acct.js', 'app.js', 'i18n.js', 'i18n-es.js', 'data.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  const c = await caches.open(SHELL);
+  for (const f of SHELL_FILES) { try { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) await c.put(new URL(f, self.location.href).href, r); } catch (er) {} }
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('shell-') && k !== SHELL) await caches.delete(k);
+  await self.clients.claim();
+})()));
+const isBlob = (u) => /\/storage\/v1\/object\/public\/assets\//.test(u.pathname);
+const isSprite = (u) => u.origin === self.location.origin && /\/s\/\d+\.jpg$/.test(u.pathname);
+const isModel = (u) => u.origin === self.location.origin && /\/models\//.test(u.pathname);
+const isLib = (u) => /cdn\.jsdelivr\.net|unpkg\.com|tessdata|projectnaptha/.test(u.host + u.pathname) || /fonts\.(googleapis|gstatic)\.com/.test(u.host);
+async function cacheFirst(cname, req, url, cors) {
+  const c = await caches.open(cname), hit = await c.match(url);
+  if (hit) return hit;
+  const r = await fetch(cors ? new Request(url, { mode: 'cors', credentials: 'omit' }) : req);
+  if (r.ok) c.put(url, r.clone()).catch(() => {});
+  return r;
+}
+self.addEventListener('fetch', (e) => {
+  const req = e.request; if (req.method !== 'GET') return;
+  const u = new URL(req.url);
+  if (isBlob(u)) { e.respondWith(cacheFirst(BLOBS, req, u.href, true)); return; }
+  if (isSprite(u)) { e.respondWith(cacheFirst(IMG, req, u.href, false)); return; }
+  if (isModel(u)) { e.respondWith(cacheFirst(LIB, req, u.href, false)); return; }
+  if (isLib(u)) { e.respondWith(cacheFirst(LIB, req, u.href, req.mode === 'cors')); return; }
+  if (u.origin === self.location.origin) { // 网页、数据目录：先上网拿最新，没网用存的
+    e.respondWith((async () => {
+      try { const r = await fetch(req); if (r.ok) { const c = await caches.open(SHELL); c.put(req, r.clone()).catch(() => {}); } return r; }
+      catch (er) { const hit = await caches.match(req) || await caches.match(u.origin + u.pathname, { ignoreSearch: true }) || (req.mode === 'navigate' ? await caches.match(new URL('index.html', self.location.href).href) : null); if (hit) return hit; throw er; }
+    })());
+  }
+});
+let warming = false;
+self.addEventListener('message', (e) => {
+  const urls = e.data && e.data.warm; if (!Array.isArray(urls) || warming) return; warming = true;
+  e.waitUntil((async () => {
+    const c = await caches.open(IMG);
+    for (const url of urls) { try { if (!(await c.match(url))) { const r = await fetch(url); if (r.ok) await c.put(url, r); } } catch (er) {} }
+    warming = false;
+  })());
+});
