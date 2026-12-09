@@ -234,6 +234,8 @@
     };
   }
   const DB = {
+    // 重新从服务器拉一遍这个集合（实时推送偶尔会断，打印队列靠它兜底）
+    async refresh(p) { await boot(); const st = colSt(p); st.loading = null; await load(p); emit(p); },
     collection: (p) => colRef(p),
     doc: (p) => { const s = segs(p); if (s.length % 2 !== 0) throw new TypeError('document path needs an even number of segments: ' + p); return docRef(s.slice(0, -1).join('/'), s[s.length - 1]); },
   };

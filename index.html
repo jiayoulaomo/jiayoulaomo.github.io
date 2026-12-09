@@ -4196,6 +4196,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const PRN = { dev: null, ep: 0 };
   const prnW = () => { try { return localStorage.getItem('prnW') === '58' ? 384 : 576; } catch (e) { return 576; } };
   const prnKey = (d) => [d.vendorId, d.productId, d.serialNumber || ''].join(':');
+  const prnWait = (p, ms, m) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ m }), ms))]); // 打印机没反应时别一直卡着
+  try { if (navigator.usb) { navigator.usb.addEventListener('disconnect', () => { PRN.dev = null; }); navigator.usb.addEventListener('connect', () => { PRN.dev = null; }); } } catch (e) {} // 打印机关了再开、线拔了再插：下次重新连
   // 换打印机：重新选一台，记住它；以前选过的别的机器都忘掉，下次不会再连错
   async function prnPick(st) {
     if (!navigator.usb) { st.textContent = '这个浏览器不能直接连 USB 小票机。请用安卓平板或电脑上的 Chrome。'; return; }
@@ -4211,7 +4213,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const list = await navigator.usb.getDevices(); let want = ''; try { want = localStorage.getItem('prnDev') || ''; } catch (e) {}
     let dev = list.find((d) => prnKey(d) === want) || list[0];
     if (!dev) { if (!ask) throw { m: 'need' }; try { dev = await navigator.usb.requestDevice({ filters: [] }); } catch (e) { throw { m: e && e.name === 'NotFoundError' ? '' : '没选到小票机。' }; } }
-    await dev.open(); if (!dev.configuration) await dev.selectConfiguration(1);
+    try { if (dev.opened) await dev.close(); } catch (e) {}
+    await prnWait(dev.open(), 10000, '小票机没回应：看看小票机开着没有、线插好没有；平板上如果弹出“允许访问 USB 设备”，点允许（勾上“默认使用”）。'); if (!dev.configuration) await dev.selectConfiguration(1);
     let pick = null;
     for (const itf of dev.configuration.interfaces) for (const alt of itf.alternates) { const ep = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk'); if (ep && (!pick || alt.interfaceClass === 7)) pick = { itf, alt, ep }; }
     if (!pick) throw { m: '这台 USB 设备不像小票机（找不到打印的接口）。' };
@@ -4230,11 +4233,12 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     return parts;
   }
   async function prnSlip(S, st, ask) { if (!S) return false; return prnCanvas(() => slipCanvas(S, prnW()), st, ask); }
-  async function prnCanvas(mkCv, st, ask) {
+  async function prnCanvas(mkCv, st, ask, again) {
     try {
       st.textContent = '正在连小票机…'; const P = await prnOpen(ask);
       st.textContent = '正在打印…';
-      for (const part of escposRaster(mkCv())) for (let i = 0; i < part.length; i += 16384) await P.dev.transferOut(P.ep, part.subarray(i, i + 16384));
+      try { for (const part of escposRaster(mkCv())) for (let i = 0; i < part.length; i += 16384) await prnWait(P.dev.transferOut(P.ep, part.subarray(i, i + 16384)), 7000, '小票机没回应。'); }
+      catch (e) { try { await P.dev.close(); } catch (x) {} PRN.dev = null; if (!again) return prnCanvas(mkCv, st, ask, true); throw e; } // 连接是旧的（打印机重启过）：重新连一次再打
       st.textContent = '打好了。'; return true;
     } catch (e) {
       PRN.dev = null;
@@ -4298,7 +4302,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     pa.textContent = ''; const im = document.createElement('img'); im.alt = 'lista'; im.src = listCanvas(L, 576).toDataURL('image/png'); pa.appendChild(im); const go = () => { try { window.print(); } catch (e) {} }; if (im.complete) go(); else im.onload = go;
   });
   // ---- 用手机让店里平板打印：手机把要打的东西放进“打印队列”，开着网站、勾了“接打印”的平板收到就自己打 ----
-  const PQ = { unsub: null, busy: false, wl: null, done: new Set() };
+  const PQ = { unsub: null, busy: false, busyAt: 0, poll: 0, wl: null, done: new Set() };
   const prnHostOn = () => { try { return localStorage.getItem('prnHost') === '1'; } catch (e) { return false; } };
   function prnHostUI() { document.querySelectorAll('.prnhost').forEach((b) => { b.hidden = !navigator.usb || BLEDGER; b.querySelector('.prnhostck').checked = prnHostOn(); b.querySelector('.prnhostst').textContent = prnHostOn() ? (PQ.unsub ? '正在等别的手机发来要打印的…（这台的屏幕别关）' : '') : ''; }); }
   function prnHostSt(t) { document.querySelectorAll('.prnhostst').forEach((e) => { e.textContent = t; }); }
@@ -4306,15 +4310,17 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (PQ.unsub || !db || !prnHostOn() || !navigator.usb) return;
     try { if (navigator.wakeLock) PQ.wl = await navigator.wakeLock.request('screen'); } catch (e) {}
     PQ.unsub = db.collection('prq').onSnapshot((snap) => { prnHostRun(snap.docs).catch(() => {}); }, () => {});
+    clearInterval(PQ.poll); PQ.poll = setInterval(() => { if (PQ.unsub && db.refresh) db.refresh('prq').catch(() => {}); }, 5000);
     prnHostUI();
   }
-  function prnHostStop() { if (PQ.unsub) { PQ.unsub(); PQ.unsub = null; } try { if (PQ.wl) PQ.wl.release(); } catch (e) {} PQ.wl = null; prnHostUI(); }
+  function prnHostStop() { clearInterval(PQ.poll); if (PQ.unsub) { PQ.unsub(); PQ.unsub = null; } try { if (PQ.wl) PQ.wl.release(); } catch (e) {} PQ.wl = null; prnHostUI(); }
   async function prnHostRun(docs) {
-    if (PQ.busy) return; PQ.busy = true;
+    if (PQ.busy && Date.now() - PQ.busyAt < 60000) return; PQ.busy = true; PQ.busyAt = Date.now();
     try {
       for (const d of docs) {
         const j = d.data() || {}; if (PQ.done.has(d.id) || j.err) continue; PQ.done.add(d.id);
         if (Date.now() - Date.parse(j.at || 0) > 10 * 60000) { await db.collection('prq').doc(d.id).delete().catch(() => {}); continue; } // 十分钟前的不打了
+        await db.collection('prq').doc(d.id).set(Object.assign({}, j, { got: new Date().toISOString() })).catch(() => {}); // 告诉手机：平板收到了
         const st = { set textContent(t) { prnHostSt(t); } };
         const mk = j.kind === 'list' ? () => listCanvas(j.lines || []) : () => slipCanvas(j.S, prnW());
         const ok = await prnCanvas(mk, st, false);
@@ -4330,8 +4336,10 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     try { await db.collection('prq').doc(id).set(Object.assign({ at: new Date().toISOString(), by: ME || '' }, job)); } catch (e) { st.textContent = '没发出去，请检查网络（或没有权限）。'; return; }
     st.textContent = '发给店里的平板了，等它打印…';
-    let off = null; const t = setTimeout(() => { if (off) off(); st.textContent = '平板没反应：确认店里平板开着网站，并且勾了“这台平板接着小票机”。'; db.collection('prq').doc(id).delete().catch(() => {}); }, 25000);
-    off = db.collection('prq').doc(id).onSnapshot((d) => { const j = d.exists ? d.data() : null; if (!d.exists) { clearTimeout(t); if (off) off(); st.textContent = '店里平板打好了 ✓'; } else if (j && j.err) { clearTimeout(t); if (off) off(); st.textContent = j.err; db.collection('prq').doc(id).delete().catch(() => {}); } });
+    let off = null, got = false; const end = () => { clearTimeout(t); clearInterval(pl); if (off) off(); };
+    const t = setTimeout(() => { end(); st.textContent = got ? '平板收到了，但小票机一直没打出来：看看小票机开着没有、纸够不够；平板上如果弹出“允许访问 USB 设备”，点允许。' : '平板没收到：确认店里平板开着网站（屏幕亮着），并且勾了“这台平板接着小票机”。'; db.collection('prq').doc(id).delete().catch(() => {}); }, 45000);
+    const pl = setInterval(() => { if (db.refresh) db.refresh('prq').catch(() => {}); }, 4000);
+    off = db.collection('prq').doc(id).onSnapshot((d) => { const j = d.exists ? d.data() : null; if (!d.exists) { end(); st.textContent = '店里平板打好了 ✓'; } else if (j && j.err) { end(); st.textContent = j.err; db.collection('prq').doc(id).delete().catch(() => {}); } else if (j && j.got && !got) { got = true; st.textContent = '平板收到了，正在打印…'; } });
   }
   setInterval(() => { if (prnHostOn() && db && !PQ.unsub && !BLEDGER) prnHostStart(); }, 4000); // 平板打开网站、登录好以后自动开始接打印
   $('plrm').addEventListener('click', () => { const L = plLines($('plin').value); if (!L.length) { $('plst').textContent = '先把货单文字粘贴进来。'; return; } prnRemote({ kind: 'list', lines: L.slice(0, 300) }, $('plst')); });
