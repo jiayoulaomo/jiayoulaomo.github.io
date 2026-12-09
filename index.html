@@ -49,6 +49,8 @@ h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .04em; white-
 .ofrow { display: flex; gap: 8px; }
 .ofrow #ofree { flex: 1; min-width: 0; }
 .ofrow #oscan2 { flex: none; }
+.ofrow #ohand { flex: none; }
+#ohandv { margin: 8px 0; } #ohandv summary { cursor: pointer; color: var(--brand); font-weight: 600; padding: 6px 0; } #ohandv img { display: block; max-width: 100%; border-radius: 12px; margin-top: 6px; }
 #qmode.on { background: var(--brand, #333); border-color: var(--brand, #333); color: #fff; }
 #clear { font: inherit; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); cursor: pointer; }
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
@@ -1201,7 +1203,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <div class="otrow"><div class="dtabs" id="otabs"></div><button class="btn" id="olbtn" type="button" hidden>📋 全部单子</button></div>
     <div class="search"><input id="oq" type="search" inputmode="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="oqclear" type="button">清空</button></div>
     <div class="grid mini" id="ores"></div>
-    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div>
+    <details id="ohandv" hidden><summary>📄 对照手写单原图</summary><img id="ohandimg" alt="手写单"></details>
+    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
     <section class="box"><div class="oshr"><h2 id="olines-h">这一单</h2><button class="btn" id="oshare" type="button" hidden>🔗 共享给别人清点</button></div><p class="hint oshh" id="oshh" hidden></p><ol class="olines" id="olines"></ol><div class="ototal"><span id="ocount"></span><b id="ototal"></b></div></section>
     <div class="box">
       <div class="field"><label for="onote">备注</label><input id="onote" type="text" autocomplete="off"></div>
@@ -5179,7 +5182,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     }
     li.appendChild(th);
     if (it) li.appendChild(mk('div', 'cd', E(it).code || ln.code || '—'));
-    else { const ci = mk('input', 'ci'); ci.placeholder = codeHint || '编码（必填）'; ci.value = ln.code || ''; ci.addEventListener('input', () => { ln.code = ci.value.trim().slice(0, 60); rerender(true); }); li.appendChild(ci); }
+    else { const ci = mk('input', 'ci'); ci.placeholder = codeHint || '编码（必填）'; ci.value = ln.code || ''; ci.addEventListener('input', () => { ln.code = ci.value.trim().slice(0, 60); rerender(true); }); ci.addEventListener('change', () => { const hit = ln.code ? scExact(ln.code) : null; if (hit && !lines.some((l) => l !== ln && l.item === hit.id)) { ln.item = hit.id; ln.code = String(E(hit).code || ln.code); if (typeof ln.price !== 'number') { const pe = E(hit).price; if (typeof pe === 'number' && pe !== 9999) ln.price = pe; } rerender(false); } }); li.appendChild(ci); }
     const x = mk('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', '删掉这一行');
     x.addEventListener('click', () => { lines.splice(idx, 1); rerender(false); });
     li.appendChild(x);
@@ -5348,7 +5351,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (IS_ADMIN) partyList();
     $('oslip').hidden = true; $('oprint').hidden = true; $('oprst').textContent = '';
     $('omoney').hidden = !(P('ord') || P('ordok'));
-    $('ofree').hidden = !(P('ord') || P('ordok')); $('oscan2').hidden = $('ofree').hidden;
+    $('ofree').hidden = !(P('ord') || P('ordok')); $('oscan2').hidden = $('ohand').hidden = $('ofree').hidden;
     ostat(''); loadDraft();
     $('ord').hidden = false; document.body.style.overflow = 'hidden';
   }
@@ -5671,6 +5674,45 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   $('oscan').addEventListener('click', scBurst);
   $('oscan2').addEventListener('click', scBurst); // 开单页里的扫描：扫到的直接加进这一单
+  // 手写单：拍照 → 认出每一行的“价格 x 件数”（有编码也认），加进这一单；编码以后再补，补上就会连到图库的图
+  function handLines(words) {
+    const ws = words.filter((w) => String(w.text).trim()).map((w) => ({ t: String(w.text), x: w.x || 0, y: w.y || 0, h: Math.max(1, w.h || 1) })).sort((a, b) => a.y - b.y);
+    const rows = [];
+    for (const w of ws) { const r = rows.find((r) => Math.abs(r.y - w.y) < Math.max(r.h, w.h) * 0.6); if (r) { r.ws.push(w); r.h = Math.max(r.h, w.h); } else rows.push({ y: w.y, h: w.h, ws: [w] }); }
+    return rows.map((r) => r.ws.sort((a, b) => a.x - b.x).map((w) => w.t).join(' '));
+  }
+  function handParse(text) {
+    let t = ' ' + String(text).toUpperCase().replace(/[×✕✖*＊]/g, 'X') + ' ';
+    t = t.replace(/(\d)[O](?=\d|\b)/g, '$10').replace(/(\d)[IL|](?=\d|\b)/g, '$11').replace(/\b[O](?=\d)/g, '0');
+    const m = t.match(/\$?\s*(\d{1,4}(?:\.\d{1,2})?)\s*X\s*(\d{1,4})/) || t.match(/(\d{1,3})\s*(?:PZS?|PCS|PZAS)\b\s*\$?\s*(\d{2,4})/);
+    if (!m) return null;
+    let a = Number(m[1]), b = Number(m[2]), price = a, q = b;
+    if (b >= 20 && a < 20) { price = b; q = a; }
+    if (!(q > 0 && q < 1000) || !(price > 0)) return null;
+    let code = '';
+    for (const tok of t.replace(m[0], ' ').split(/\s+/)) { const k = tok.replace(/^[^A-Z0-9#]+|[^A-Z0-9#]+$/g, ''); if (k.length >= 3 && /[A-Z]/.test(k) && /\d/.test(k) && !/^\d+(PZS?|PCS)$/.test(k)) { code = k; break; } }
+    return { price, q, code };
+  }
+  $('ohand').addEventListener('click', () => $('ohandin').click());
+  $('ohandin').addEventListener('change', async (ev) => {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    const hst = (t, err) => { $('ohst').textContent = t || ''; $('ohst').classList.toggle('err', !!err); };
+    const D = curDraft(); hst('正在读手写单…（第一次要下载识别程序，稍等）');
+    try { const u = URL.createObjectURL(f); $('ohandimg').src = u; $('ohandv').hidden = false; } catch (e) {}
+    let words = [];
+    try { if (!window.__ppWords) throw new Error('no ocr'); words = await window.__ppWords(f); } catch (e) { hst('这台手机读不了手写单（识别程序没下载成功），请检查网络后再试。', true); return; }
+    const got = handLines(words).map(handParse).filter(Boolean);
+    if (!got.length) { hst('没认出“价格 x 件数”。拍清楚一点、正一点再试；也可以对照原图手动加。', true); return; }
+    let linked = 0;
+    for (const g of got) {
+      const it = g.code ? scExact(g.code) : null;
+      if (it) { const { ln } = lineFor(D.lines, it); ln.q = (ln.q || 0) + g.q; ln.price = g.price; linked++; }
+      else D.lines.push({ k: newLineKey(), item: '', code: g.code, price: g.price, q: g.q });
+    }
+    saveOrd(); renderOrd(); renderTabs(); try { updTotals(); } catch (e) {}
+    const pcs = got.reduce((t, g) => t + g.q, 0);
+    hst(`从手写单读到 ${got.length} 行、共 ${pcs} 件` + (linked ? `（${linked} 行认出了编码）` : '') + '。请对照原图核对价格和件数，没编码的行把编码补上，就会出现图库里的图。');
+  });
   $('scdone').addEventListener('click', scClose);
   $('scx').addEventListener('click', scClose);
   $('scread').addEventListener('click', async () => { if (SC.stream) scRead(await scFrame(), false); else scStat('摄像头没开，点“拍一张”。', true); });
