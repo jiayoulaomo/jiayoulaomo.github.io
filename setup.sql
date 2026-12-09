@@ -148,7 +148,15 @@ create policy docs_upd on public.docs for update using (public.allowed(ns, col |
 create policy docs_del on public.docs for delete using (public.allowed(ns, col || '/' || id, 'w'));
 grant select on public.docs to anon;
 grant select, insert, update, delete on public.docs to authenticated;
-grant select on public.members to authenticated;
+-- 邮箱只有老板能看（别人只看到名字）
+revoke select on public.members from authenticated;
+grant select (uid, name, is_owner, perms, at) on public.members to authenticated;
+create or replace function public.members_full() returns setof public.members
+language sql stable security definer set search_path = public as $$
+  select * from public.members where 'owner' = any(public.my_perms()) order by at;
+$$;
+revoke all on function public.members_full() from public, anon;
+grant execute on function public.members_full() to authenticated;
 
 -- 实时同步（别人改了，你的手机马上更新）
 do $$ begin

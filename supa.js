@@ -15,7 +15,7 @@
     return {
       async session() { const { data } = await sb.auth.getSession(); const u = data && data.session && data.session.user; return u ? { uid: u.id, email: u.email || '' } : null; },
       onAuth(cb) { sb.auth.onAuthStateChange((ev) => cb(ev)); },
-      async me(uid) { return chk(await sb.from('members').select('*').eq('uid', uid).maybeSingle()); },
+      async me(uid) { return chk(await sb.from('members').select('uid,name,is_owner,perms,at').eq('uid', uid).maybeSingle()); },
       async listCol(ns, col) {
         const out = [];
         for (let from = 0; ; from += 1000) {
@@ -42,7 +42,7 @@
       async putMany(ns, rows) { for (let i = 0; i < rows.length; i += 200) chk(await sb.from('docs').upsert(rows.slice(i, i + 200).map((r) => ({ ns, col: r.col, id: r.id, data: r.data, upd: new Date().toISOString() })))); },
       async uploadAs(name, blob) { chk(await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000', upsert: true })); },
       async ping() { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000); try { const r = await sb.from('docs').select('id').limit(1).abortSignal(c.signal); if (r.error && /fetch|network|abort/i.test(String(r.error.message))) throw r.error; } finally { clearTimeout(t); } },
-      async members() { return chk(await sb.from('members').select('*').order('at')) || []; },
+      async members() { const r = await sb.rpc('members_full'); if (!r.error && Array.isArray(r.data) && r.data.length) return r.data; return chk(await sb.from('members').select('uid,name,is_owner,perms,at').order('at')) || []; }, // 邮箱只有老板拿得到
       async rpc(name, args) { return chk(await sb.rpc(name, args)); },
       async upload(name, blob) { chk(await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'application/octet-stream', cacheControl: '31536000', upsert: false })); },
       async removeAsset(name) { try { await sb.storage.from('assets').remove([name]); } catch (e) {} },
@@ -246,7 +246,7 @@
     async id() { await boot(); return SESSION ? SESSION.uid : null; },
     async profiles(ids) {
       await boot(); const out = {};
-      try { const ms = await API.members(); for (const m of ms) if (!ids || ids.includes(m.uid)) out[m.uid] = { name: m.name || String(m.email || '').split('@')[0] }; } catch (e) {}
+      try { const ms = await API.members(); for (const m of ms) if (!ids || ids.includes(m.uid)) out[m.uid] = { name: m.name || (m.email ? String(m.email).split('@')[0] : '（没名字）') }; } catch (e) {}
       return out;
     },
   };
