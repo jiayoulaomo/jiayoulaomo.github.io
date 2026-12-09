@@ -5782,6 +5782,12 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     for (const x of ok) { const k = x.q + 'x' + x.price; if (!seen.has(k)) { seen.add(k); alts.push(x); } }
     return alts.length ? Object.assign({}, alts[0], { alts: alts.slice(0, 4) }) : null;
   }
+  function handPair(raw) {
+    const c = handNorm(raw).replace(/^[?\s=x]+|[?\s=x]+$/g, '').replace(/\s+/g, ''), m = /^(\d{1,4})x(\d{1,4})$/.exec(c); if (!m || m[1][0] === '0' || m[2][0] === '0') return null;
+    const a = Number(m[1]), b = Number(m[2]), q = Math.min(a, b), p = Math.max(a, b);
+    if (!(q >= 1 && q <= 500 && p >= 20 && p <= 3000)) return null;
+    return { q, price: p, sub: q * p, dist: 1, dc: 0, alts: [], loose: true };
+  }
   function handRows(words) {
     const ws = words.filter((w) => String(w.text).trim()).map((w) => ({ t: String(w.text), x: w.x || 0, y: w.y || 0, h: Math.max(1, w.h || 1) })).sort((a, b) => a.y - b.y);
     const rows = [];
@@ -5797,7 +5803,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       if (!s && r.ws && r.ws.length > 1) for (let i = 0; i < r.ws.length && !s; i++) for (let j = r.ws.length; j > i && !s; j--) { if (i === 0 && j === r.ws.length) continue; s = handSolve(r.ws.slice(i, j).join(' ')); }
       if (s) { lines.push(Object.assign(s, { y: r.y, h: r.h, raw: r.t })); continue; }
       const m = /\$\s*([0-9OoIlSsq,.\s]{3,9})/.exec(r.t); if (m) { const v = handNorm(m[1]).replace(/[^0-9?]/g, ''); if (v && !v.includes('?')) tots.push(Number(v)); continue; }
-      if (!/[=]/.test(r.t)) { const g = handParse(r.t); if (g && /^\D*\d+\s*[xX×*]\s*\d+\D*$/.test(r.t.trim())) lines.push({ q: g.q, price: g.price, sub: g.q * g.price, dist: 1, alts: [], y: r.y, h: r.h, raw: r.t, loose: true }); }
+      // 没写小计的行：只有“单价 x 件数”（或“件数 x 单价”），小的那个当件数
+      if (!/[=]/.test(r.t)) { let g = handPair(r.t); if (!g && r.ws && r.ws.length > 1) for (let i = 0; i < r.ws.length && !g; i++) for (let j = r.ws.length; j > i && !g; j--) { if (i === 0 && j === r.ws.length) continue; g = handPair(r.ws.slice(i, j).join(' ')); } if (g) lines.push(Object.assign(g, { y: r.y, h: r.h, raw: r.t })); }
     }
     const sum = lines.reduce((t, l) => t + l.sub, 0), tot = tots.find((v) => v === sum) || tots[0] || 0;
     return { lines, tot, sum, ok: !!tot && tot === sum };
