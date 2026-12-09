@@ -842,6 +842,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 #scx{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:3;height:40px;padding:0 16px;border:0;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font:600 15px var(--font-body)}
 #scstat{font-size:15px;min-height:22px}#scstat.err{color:#ff9d94}
 .scbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#sccands{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}#sccands button{flex:none;display:flex;align-items:center;gap:8px;height:56px;padding:4px 12px 4px 4px;border:1px solid #3a3f44;border-radius:12px;background:#1d2125;color:#fff;font:600 14px var(--font-body);cursor:pointer}#sccands .scth{flex:none;width:46px;height:46px;aspect-ratio:auto;overflow:hidden;border-radius:8px;background:#333;position:relative}#sccands .scth img{width:100%;height:100%;object-fit:cover}#sccands .scth *:not(img){display:none}
 .scau{display:flex;gap:5px;align-items:center;font-size:14px}
 #scerr{position:absolute;left:0;right:0;top:0;bottom:130px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;font-size:17px;line-height:1.6}
 #scw{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;width:min(320px,calc(100vw - 24px));background:#15181b;color:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
@@ -1211,7 +1212,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="finder-body"><div class="locpick" id="ohtabs"></div><div id="ohlist" style="display:grid;gap:10px"></div></div>
 </div>
 <div id="scw" hidden><button id="scwx" type="button" aria-label="关闭">✕</button><div class="scwcam" style="position:relative"><video id="scwv" autoplay playsinline muted></video><div class="scwaim"></div></div><div class="scwfoot"><div id="scwst" role="status"></div><div class="scwb"><button id="scwread" class="pri" type="button">读一下</button><button id="scwshot" class="pri" type="button" hidden>拍一张</button></div></div><div class="scwb2"><button id="scwallow" type="button" hidden style="flex:1 1 100%;height:34px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 13px var(--font-body)">允许 Claude 识图</button></div><div class="scwb2" id="scwb2"></div><input id="scwfile" type="file" accept="image/*" capture="environment" hidden></div>
-<div id="scan" hidden><button id="scx" type="button">✕ 退出</button><video id="scv" autoplay playsinline muted hidden></video><div id="scerr" hidden></div><div class="scbox" hidden></div><div class="scbar"><div id="scstat" role="status"></div><div class="scbtns"><button class="btn primary" id="scread" type="button" hidden>读编码</button><label class="scau" hidden><input type="checkbox" id="scauto">自动读</label><button class="btn primary" id="scphoto" type="button" style="flex:1;min-height:56px;font-size:18px">拍一张</button><button class="btn" id="scallow" type="button" hidden>允许 Claude</button><button class="btn" id="scdone" type="button">完成</button></div></div><input id="scfile" type="file" accept="image/*" capture="environment" hidden></div>
+<div id="scan" hidden><button id="scx" type="button">✕ 退出</button><video id="scv" autoplay playsinline muted hidden></video><div id="scerr" hidden></div><div class="scbox" hidden></div><div class="scbar"><div id="scstat" role="status"></div><div id="sccands" hidden></div><div class="scbtns"><button class="btn primary" id="scread" type="button" hidden>读编码</button><label class="scau" hidden><input type="checkbox" id="scauto">自动读</label><button class="btn primary" id="scphoto" type="button" style="flex:1;min-height:56px;font-size:18px">拍一张</button><button class="btn" id="scallow" type="button" hidden>允许 Claude</button><button class="btn" id="scdone" type="button">完成</button></div></div><input id="scfile" type="file" accept="image/*" capture="environment" hidden></div>
 <div class="finder" id="ord" hidden>
   <div class="sheet-bar"><button class="btn" id="oback" type="button">返回</button><span class="t">开单</span><button class="btn" id="ohbtn" type="button" hidden>已开的单</button></div>
   <div class="finder-body">
@@ -5593,7 +5594,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   // 让 Claude 只抄编码（快档），返回字符串数组
   // 本机识别：认出来的每个字、相邻两三个字拼起来，都直接拿去跟图库的编码比（比只靠猜“哪个像编码”准）
-  let OCR_SEEN = '';
+  let OCR_SEEN = '', OCR_CODE = '', OCR_NEAR = [];
   function catMatch(ws) {
     const W = ws.map((w) => ({ t: String(w.text || '').toUpperCase(), x: w.x || 0, y: w.y || 0, h: Math.max(1, w.h || 1) })).filter((w) => w.t.trim());
     const toks = new Set();
@@ -5615,9 +5616,14 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (sample && sample.local && window.__ppWords) {
       const ws = await window.__ppWords(img, signal, true);
       OCR_SEEN = ws.map((w) => String(w.text || '').trim()).filter(Boolean).slice(0, 8).join(' ').slice(0, 48);
+      OCR_CODE = ''; OCR_NEAR = [];
       const hit = catMatch(ws); if (hit.length) return hit;
       const a = window.__ocrAnalyze ? window.__ocrAnalyze(ws) : { codes: [] };
-      return (a.codes || []).map(String).filter((c) => codeResolve([c]).it).slice(0, 4);
+      const ok = (a.codes || []).map(String).filter((c) => codeResolve([c]).it).slice(0, 4); if (ok.length) return ok;
+      // 读到了像编码的字、但图库里没有一模一样的：记下来，再找找像的款（只给人看，不自动加）
+      const cc = (a.codes || []).map(String).filter((c) => /[A-Za-z]/.test(c) && /\d/.test(c));
+      OCR_CODE = cc[0] || ''; if (OCR_CODE) OCR_NEAR = codeResolve([OCR_CODE]).cands.slice(0, 12);
+      return [];
     }
     const r = await sample.json(`这是在服装店里拍的照片：可能是吊牌、标签、包装袋、海报，或衣服本身。
 找出照片上印的或手写的商品编码/款号（字母和数字组成的编号），原样抄写，最多 4 个。
@@ -5645,13 +5651,23 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     try { for (const b of await SC.det.detect(v)) scAdd(b.rawValue); } catch (e) {}
     SC.bar = false;
   }
+  function scNear(list) {
+    const b = $('sccands'); if (!b) return; b.textContent = ''; b.hidden = !list.length;
+    for (const x of list.slice(0, 8)) {
+      const e = E(x), bt = document.createElement('button'); bt.type = 'button';
+      try { const pv = ph(x, false); pv.classList.add('scth'); bt.appendChild(pv); } catch (er) {}
+      const t = document.createElement('span'); t.textContent = e.code; bt.appendChild(t);
+      bt.addEventListener('click', () => { scAdd(e.code, true); b.hidden = true; b.textContent = ''; }); b.appendChild(bt);
+    }
+  }
   async function scRead(src, auto) {
     if (!sample) { $('scallow').hidden = sampleNo; scStat(aiOff || sampleWhy || '要读印刷的编码，需要允许这个页面使用 Claude。', true); $('scauto').checked = false; return; }
     if (SC.ai) return; SC.ai = true; if (!auto) scStat('正在读…');
     try {
       let img = src; try { img = (await shrink(src)).blob; } catch (e) {}
       const cs = await readCodes(img);
-      if (cs.length) cs.forEach((c) => scAdd(c, !auto)); else scStat(OCR_SEEN ? `没对上图库的编码\n看到：${OCR_SEEN}` : '没看到编码，再对准一点。');
+      scNear(cs.length ? [] : OCR_NEAR);
+      if (cs.length) cs.forEach((c) => scAdd(c, !auto)); else scStat(OCR_CODE ? (OCR_NEAR.length ? `读到 ${OCR_CODE}，图库里有 ${OCR_NEAR.length} 款像的\n点一下哪款，就加进单子` : `读到 ${OCR_CODE}，图库里没有这个编码`) : OCR_SEEN ? `没对上图库的编码\n看到：${OCR_SEEN}` : '没看到编码，再对准一点。', !!OCR_CODE);
       SC.ai = false; return cs.length > 0;
     } catch (err) { scStat(sampleErr(err) || '没识别成功，再试一次。', true); $('scauto').checked = false; }
     SC.ai = false; return false;
@@ -6695,6 +6711,8 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
       const r = codeResolve(cs);
       if (r.it) { swHit(r.it, ''); return true; }
       else if (r.cands.length) { swStat(`读到 ${cs.join('、')}\n像这几款，点一下打开`); swCands(r.cands, `读到 ${cs.join('、')}，可能是这些`); }
+      else if (OCR_CODE && OCR_NEAR.length) { swStat(`读到 ${OCR_CODE}，图库里没有一样的\n像这几款，点一下打开`); if (SW.near !== OCR_CODE) { SW.near = OCR_CODE; swCands(OCR_NEAR, `读到 ${OCR_CODE}，可能是这些`); } }
+      else if (OCR_CODE) swStat(`读到 ${OCR_CODE}\n图库里没有这个编码`, 'err');
       else swStat(cs.length ? `读到 ${cs.join('、')}\n图库里没有这个编码` : OCR_SEEN ? `没对上图库的编码\n看到：${OCR_SEEN}` : (auto ? '对准编码，停一下' : '没看到编码，靠近一点再试'), cs.length ? 'err' : '');
     } catch (err) {
       if (err && err.code === 'cancelled') return;
