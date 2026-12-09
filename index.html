@@ -5592,7 +5592,33 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     CODE_EX = ex.map((c) => '"' + c + '"').join('、'); return CODE_EX;
   }
   // 让 Claude 只抄编码（快档），返回字符串数组
+  // 本机识别：认出来的每个字、相邻两三个字拼起来，都直接拿去跟图库的编码比（比只靠猜“哪个像编码”准）
+  let OCR_SEEN = '';
+  function catMatch(ws) {
+    const W = ws.map((w) => ({ t: String(w.text || '').toUpperCase(), x: w.x || 0, y: w.y || 0, h: Math.max(1, w.h || 1) })).filter((w) => w.t.trim());
+    const toks = new Set();
+    W.forEach((w, i) => {
+      const add = (t) => { const k = codeKey(t); if (k.length >= 3) toks.add(t.replace(/^(MODELO|MODEL|CODIGO|COD|ESTILO|STYLE|REF|ART)[:.\s]*/, '')); };
+      add(w.t); let j = i, cat = w.t;
+      for (let n = 0; n < 2; n++) { const nx = W.find((o, k) => k !== j && Math.abs(o.y - W[j].y) < Math.max(o.h, W[j].h) * 0.6 && o.x > W[j].x && o.x - W[j].x < W[j].h * 12 && !W.some((p) => p !== o && Math.abs(p.y - W[j].y) < W[j].h * 0.6 && p.x > W[j].x && p.x < o.x)); if (!nx) break; j = W.indexOf(nx); cat += ' ' + nx.t; add(cat); }
+    });
+    const keyMap = new Map(), foldMap = new Map();
+    for (const x of ITEMS) { const e = E(x); if (e.deleted || e.pending) continue; const k = codeKey(e.code); if (k.length < 3) continue; (keyMap.get(k) || keyMap.set(k, []).get(k)).push(x); const f = cfold(k); (foldMap.get(f) || foldMap.set(f, []).get(f)).push(x); }
+    const list = [...toks].sort((a, b) => codeKey(b).length - codeKey(a).length), out = [];
+    const take = (x) => { const c = String(E(x).code); if (!out.includes(c)) out.push(c); };
+    for (const t of list) { const k = codeKey(t), h = keyMap.get(k); if (h && h.length === 1 && !(/^\d{1,3}$/.test(k))) take(h[0]); }
+    if (!out.length) for (const t of list) { const k = codeKey(t); if (/^\d+$/.test(k)) continue; const h = foldMap.get(cfold(k)); if (h && h.length === 1) take(h[0]); }
+    if (!out.length) for (const t of list) { const k = codeKey(t); if (k.length < 5 || !/[A-Z]/.test(k) || !/\d/.test(k)) continue; const r = codeResolve([k]); if (r.it) take(r.it); }
+    return out.slice(0, 4);
+  }
   async function readCodes(img, signal) {
+    if (sample && sample.local && window.__ppWords) {
+      const ws = await window.__ppWords(img, signal, true);
+      OCR_SEEN = ws.map((w) => String(w.text || '').trim()).filter(Boolean).slice(0, 8).join(' ').slice(0, 48);
+      const hit = catMatch(ws); if (hit.length) return hit;
+      const a = window.__ocrAnalyze ? window.__ocrAnalyze(ws) : { codes: [] };
+      return (a.codes || []).map(String).filter((c) => codeResolve([c]).it).slice(0, 4);
+    }
     const r = await sample.json(`这是在服装店里拍的照片：可能是吊牌、标签、包装袋、海报，或衣服本身。
 找出照片上印的或手写的商品编码/款号（字母和数字组成的编号），原样抄写，最多 4 个。
 这家店的编码大概是这种样子：${codeExamples()}。
@@ -5625,7 +5651,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     try {
       let img = src; try { img = (await shrink(src)).blob; } catch (e) {}
       const cs = await readCodes(img);
-      if (cs.length) cs.forEach((c) => scAdd(c, !auto)); else if (!auto) scStat('没看到编码，再对准一点。');
+      if (cs.length) cs.forEach((c) => scAdd(c, !auto)); else scStat(OCR_SEEN ? `没对上图库的编码\n看到：${OCR_SEEN}` : '没看到编码，再对准一点。');
       SC.ai = false; return cs.length > 0;
     } catch (err) { scStat(sampleErr(err) || '没识别成功，再试一次。', true); $('scauto').checked = false; }
     SC.ai = false; return false;
@@ -6669,7 +6695,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
       const r = codeResolve(cs);
       if (r.it) { swHit(r.it, ''); return true; }
       else if (r.cands.length) { swStat(`读到 ${cs.join('、')}\n像这几款，点一下打开`); swCands(r.cands, `读到 ${cs.join('、')}，可能是这些`); }
-      else swStat(cs.length ? `读到 ${cs.join('、')}\n图库里没有这个编码` : (auto ? '对准编码，停一下' : '没看到编码，靠近一点再试'), cs.length ? 'err' : '');
+      else swStat(cs.length ? `读到 ${cs.join('、')}\n图库里没有这个编码` : OCR_SEEN ? `没对上图库的编码\n看到：${OCR_SEEN}` : (auto ? '对准编码，停一下' : '没看到编码，靠近一点再试'), cs.length ? 'err' : '');
     } catch (err) {
       if (err && err.code === 'cancelled') return;
       swStat(sampleErr(err) || '没读成功，再试一次。', 'err');
