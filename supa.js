@@ -47,6 +47,7 @@
       async upload(name, blob) { chk(await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'application/octet-stream', cacheControl: '31536000', upsert: false })); },
       async removeAsset(name) { try { await sb.storage.from('assets').remove([name]); } catch (e) {} },
       async signIn(email, pw) { chk(await sb.auth.signInWithPassword({ email, password: pw })); },
+      async signInGoogle() { chk(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } })); },
       async signUp(email, pw, name) { return chk(await sb.auth.signUp({ email, password: pw, options: { data: { name } } })); },
       async verify(email, token, type) { return chk(await sb.auth.verifyOtp({ email, token, type })); },
       async resend(email) { chk(await sb.auth.resend({ type: 'signup', email })); },

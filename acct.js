@@ -19,7 +19,7 @@
 #acctp .bar b{font-size:18px}
 #acctp .card{background:var(--panel,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:14px;display:grid;gap:10px}
 #acctp label.f{display:grid;gap:4px;font-size:14px;color:var(--muted,#666)}
-#acctp input[type=email],#acctp input[type=password],#acctp input[type=text]{font:500 17px var(--font-body,system-ui);padding:10px 12px;border:1.5px solid var(--line,#ddd);border-radius:9px;background:var(--panel,#fff);color:var(--fg,#111)}
+#acctp .gbtn{width:100%;font-weight:700}#acctp .or{text-align:center;color:var(--muted,#666);font-size:13px;margin:12px 0 4px}#acctp input[type=email],#acctp input[type=password],#acctp input[type=text]{font:500 17px var(--font-body,system-ui);padding:10px 12px;border:1.5px solid var(--line,#ddd);border-radius:9px;background:var(--panel,#fff);color:var(--fg,#111)}
 #acctp input.code{letter-spacing:.4em;font-size:22px;text-align:center}
 #acctp .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #acctp .msg{font-size:14px;min-height:1.2em}
@@ -74,6 +74,15 @@
   function close() { if (P) { P.remove(); P = null; } document.body.style.overflow = ''; }
 
   // ---------- 登录 ----------
+  // 用 Google 账号登录 / 注册（第一次用就是注册；名字用 Google 上的名字，以后可以改）
+  function gBtn(say) {
+    const b = btn('用 Google 账号登录', 'gbtn', async () => {
+      b.disabled = true; say('正在打开 Google…');
+      try { await A.api().signInGoogle(); }
+      catch (er) { b.disabled = false; say(/not enabled|provider/i.test(String(er && er.message)) ? 'Google 登录还没开通，先用邮箱登录。' : errText(er), true); }
+    });
+    return b;
+  }
   function login(email) {
     const inn = shell('登录'), c = el('div', 'card');
     const [fE, iE] = field('邮箱', 'email', { autocomplete: 'email', value: email || '' });
@@ -92,7 +101,7 @@
       go.disabled = false;
     });
     iP.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go.click(); });
-    c.append(fE, fP, go, msg, btn('忘记密码？', 'link', () => forgot(iE.value.trim())));
+    c.append(gBtn(say), el('div', 'or', '或者用邮箱'), fE, fP, go, msg, btn('忘记密码？', 'link', () => forgot(iE.value.trim())));
     const alt = el('div', 'card');
     alt.append(btn('第一次用？注册新账号', '', () => signup()), el('p', 'hint', '不登录也能看商品。注册后要等老板给你开权限，才能开单、看库存这些。'));
     inn.append(c, alt); (email ? iP : iE).focus();
@@ -120,7 +129,7 @@
         codeStep(e, '验证码已经发到 ' + e + '。没收到的话看看垃圾邮件。');
       } catch (er) { say(errText(er), true); go.disabled = false; }
     });
-    c.append(fN, fE, fP, fP2, go, msg);
+    c.append(gBtn(say), el('div', 'or', '或者用邮箱注册'), fN, fE, fP, fP2, go, msg);
     const alt = el('div', 'card'); alt.append(btn('已经有账号？去登录', '', () => login()));
     inn.append(c, alt); iN.focus();
   }
