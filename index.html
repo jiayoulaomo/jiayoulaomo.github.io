@@ -1609,6 +1609,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const gone = (x) => x.up ? !UPL.has(x.id) : purged(x);
   function rebuild() {
     try { if (typeof visAutoSoon === 'function' && db) visAutoSoon(); } catch (e) {}
+    try { if (typeof aiAutoSoon === 'function' && db) aiAutoSoon(); } catch (e) {}
     const ups = [];
     for (const [id, u] of UPL) {
       if (!u.asset && !u.noimg && !u.th) continue;
@@ -2717,6 +2718,19 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       chips(); run(true); if (cur) fillDetail(cur);
     }
   }
+  // 自动识别：别的手机上传的、上传时还没来得及识别的新图，只要还“待填编码”，这台有改的权限就自动读一遍（读不出来的不会一直重读）
+  let aiAutoT = 0;
+  function aiAuto() {
+    if (!db || !canWrite || BLEDGER || !sample || aiOff) return; let n = 0;
+    for (const x of ITEMS) {
+      if (!x.up || !x.asset) continue; const e = E(x), u = UPL.get(x.id) || {};
+      if (!e.pending || e.deleted || u.ai || AIQ.includes(x.id) || AIST.has(x.id)) continue;
+      AIST.set(x.id, { state: 'reading' }); AIQ.push(x.id); n++;
+    }
+    if (n) runAI();
+  }
+  const aiAutoSoon = () => { clearTimeout(aiAutoT); aiAutoT = setTimeout(aiAuto, 3000); };
+  setInterval(aiAuto, 60000);
   $('reai').addEventListener('click', () => {
     if (!cur || !cur.up || aiBusy || aiOff || !sample) return;
     dirty = false; AIST.set(cur.id, { state: 'reading' }); AIQ.push(cur.id); fillDetail(cur); runAI();
