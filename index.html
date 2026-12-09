@@ -827,12 +827,17 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 <style>
 #scan{position:fixed;inset:0;z-index:999;background:#000;color:#fff;display:flex;flex-direction:column}
 #scv{flex:1;min-height:0;width:100%;object-fit:cover}
-.scbox.ready,#scw .scwaim.ready{border-color:#3ddc84;box-shadow:0 0 0 9999px rgba(0,0,0,.25),0 0 0 3px rgba(61,220,132,.45) inset}
-#scw .scwaim.ready{box-shadow:0 0 0 3px rgba(61,220,132,.45) inset}
-.scbox.busy,#scw .scwaim.busy{border-color:#ffd54a}
+.scbox,#scw .scwaim{--ac:rgba(255,255,255,.95);position:absolute;pointer-events:none;border:0;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.32);
+  background:linear-gradient(var(--ac),var(--ac)) left top/34px 5px,linear-gradient(var(--ac),var(--ac)) left top/5px 34px,linear-gradient(var(--ac),var(--ac)) right top/34px 5px,linear-gradient(var(--ac),var(--ac)) right top/5px 34px,linear-gradient(var(--ac),var(--ac)) left bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) left bottom/5px 34px,linear-gradient(var(--ac),var(--ac)) right bottom/34px 5px,linear-gradient(var(--ac),var(--ac)) right bottom/5px 34px;background-repeat:no-repeat}
+.scbox{left:7%;right:7%;top:16%;height:38%}
+.scbox::after,#scw .scwaim::after{content:"";position:absolute;left:10%;right:10%;top:50%;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--ac),transparent);opacity:.7}
+@media (prefers-reduced-motion: no-preference){.scbox::after,#scw .scwaim::after{animation:aiml 2.2s ease-in-out infinite alternate}}
+@keyframes aiml{from{top:12%}to{top:86%}}
+.scbox.ready,#scw .scwaim.ready{--ac:#3ddc84}
+.scbox.ready::after,#scw .scwaim.ready::after{animation:none;top:50%}
+.scbox.busy,#scw .scwaim.busy{--ac:#ffd54a}
 @media (prefers-reduced-motion: no-preference){.scbox.busy,#scw .scwaim.busy{animation:aimp .7s ease-in-out infinite alternate}}
-@keyframes aimp{from{opacity:1}to{opacity:.45}}
-.scbox{position:absolute;left:6%;right:6%;top:16%;height:38%;border:2px solid rgba(255,255,255,.85);border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.25)}
+@keyframes aimp{from{opacity:1}to{opacity:.5}}
 .scbar{padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:#111;display:grid;gap:10px;margin-top:auto;position:relative;z-index:2}
 #scx{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:3;height:40px;padding:0 16px;border:0;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font:600 15px var(--font-body)}
 #scstat{font-size:15px;min-height:22px}#scstat.err{color:#ff9d94}
@@ -841,14 +846,17 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 #scerr{position:absolute;left:0;right:0;top:0;bottom:130px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;font-size:17px;line-height:1.6}
 #scw{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;width:min(320px,calc(100vw - 24px));background:#15181b;color:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
 #scwv{display:block;width:100%;height:min(300px,42vh);object-fit:cover;background:#000}
-#scw .scwaim{position:absolute;left:8%;right:8%;top:28%;height:44%;border:2px solid rgba(255,255,255,.85);border-radius:8px;pointer-events:none}
+#scw .scwaim{left:9%;right:9%;top:24%;height:50%;border-radius:6px;background-size:26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px}
 #scw.shot #scwv,#scw.shot .scwaim{display:none}
-#scwst{font:500 12px/1.35 var(--font-body);padding:7px 9px 4px;min-height:32px;white-space:pre-line;cursor:grab}
+#scwx{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:600 18px/1 var(--font-body);cursor:pointer;padding:0}
+#scw .scwfoot{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 0}
+#scwst{flex:1;min-width:0;font:500 12px/1.35 var(--font-body);padding:0 0 0 10px;min-height:32px;display:flex;align-items:center;white-space:pre-line;cursor:grab}
+#scw.shot .scwfoot{flex-direction:column;align-items:stretch;padding-left:8px}#scw.shot #scwst{padding:2px 44px 0 2px}
 #scwst.err{color:#ff9d94}#scwst.ok{color:#8ee0b8}
-#scw .scwb{display:flex;gap:5px;padding:0 7px 7px}
-#scw .scwb button{flex:1 1 0;min-width:0;height:34px;border:0;border-radius:9px;background:#2a2f34;color:#fff;font:600 13px var(--font-body);cursor:pointer;padding:0}
+#scw .scwb{display:flex;gap:6px;flex:none}
+#scw .scwb button{flex:none;min-width:88px;height:42px;padding:0 18px;border:0;border-radius:11px;background:#2a2f34;color:#fff;font:600 14px var(--font-body);cursor:pointer}
 #scw .scwb button.pri{background:var(--brand);}
-#scw.shot .scwb button.pri{height:48px;font-size:16px}
+#scw.shot .scwb button.pri{flex:1;height:48px;font-size:16px}
 #scw .scwb #scwallow{flex-basis:100%}
 #scw .scwb2{display:flex;flex-wrap:wrap;gap:5px;padding:0 7px 7px}
 #scw .scwb2:empty{display:none}
@@ -1202,7 +1210,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="sheet-bar"><button class="btn" id="ohback" type="button">返回</button><span class="t">已开的单</span></div>
 <div class="finder-body"><div class="locpick" id="ohtabs"></div><div id="ohlist" style="display:grid;gap:10px"></div></div>
 </div>
-<div id="scw" hidden><div class="scwcam" style="position:relative"><video id="scwv" autoplay playsinline muted></video><div class="scwaim"></div></div><div id="scwst" role="status"></div><div class="scwb"><button id="scwread" type="button">读一下</button><button id="scwshot" class="pri" type="button" hidden>拍一张</button><button id="scwx" type="button">关</button></div><div class="scwb2"><button id="scwallow" type="button" hidden style="flex:1 1 100%;height:34px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 13px var(--font-body)">允许 Claude 识图</button></div><div class="scwb2" id="scwb2"></div><input id="scwfile" type="file" accept="image/*" capture="environment" hidden></div>
+<div id="scw" hidden><button id="scwx" type="button" aria-label="关闭">✕</button><div class="scwcam" style="position:relative"><video id="scwv" autoplay playsinline muted></video><div class="scwaim"></div></div><div class="scwfoot"><div id="scwst" role="status"></div><div class="scwb"><button id="scwread" class="pri" type="button">读一下</button><button id="scwshot" class="pri" type="button" hidden>拍一张</button></div></div><div class="scwb2"><button id="scwallow" type="button" hidden style="flex:1 1 100%;height:34px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 13px var(--font-body)">允许 Claude 识图</button></div><div class="scwb2" id="scwb2"></div><input id="scwfile" type="file" accept="image/*" capture="environment" hidden></div>
 <div id="scan" hidden><button id="scx" type="button">✕ 退出</button><video id="scv" autoplay playsinline muted hidden></video><div id="scerr" hidden></div><div class="scbox" hidden></div><div class="scbar"><div id="scstat" role="status"></div><div class="scbtns"><button class="btn primary" id="scread" type="button" hidden>读编码</button><label class="scau" hidden><input type="checkbox" id="scauto">自动读</label><button class="btn primary" id="scphoto" type="button" style="flex:1;min-height:56px;font-size:18px">拍一张</button><button class="btn" id="scallow" type="button" hidden>允许 Claude</button><button class="btn" id="scdone" type="button">完成</button></div></div><input id="scfile" type="file" accept="image/*" capture="environment" hidden></div>
 <div class="finder" id="ord" hidden>
   <div class="sheet-bar"><button class="btn" id="oback" type="button">返回</button><span class="t">开单</span><button class="btn" id="ohbtn" type="button" hidden>已开的单</button></div>
