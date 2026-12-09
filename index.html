@@ -1123,7 +1123,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 
 <div class="finder" id="slipp" hidden>
   <div class="sheet-bar"><button class="btn" id="slipback" type="button">返回</button><span class="t">小票</span></div>
-  <div class="finder-body slipb"><img id="slipimg" alt="小票"><div class="actions"><button class="btn primary" id="slipshare" type="button">📤 发给客人</button><button class="btn" id="slipcopy" type="button">📋 复制文字</button><button class="btn" id="slipprint" type="button">🖨 系统打印</button></div><div class="actions prnrow"><button class="btn primary" id="slipusb" type="button">🧾 小票机打印</button><label class="prnw">纸宽 <select id="prnwsel" aria-label="小票纸宽"><option value="80">80mm</option><option value="58">58mm</option></select></label></div><p class="status" id="slipstat" role="status"></p></div>
+  <div class="finder-body slipb"><img id="slipimg" alt="小票"><div class="actions"><button class="btn primary" id="slipshare" type="button">📤 发给客人</button><button class="btn" id="slipcopy" type="button">📋 复制文字</button><button class="btn" id="slipprint" type="button">🖨 系统打印</button></div><div class="actions prnrow"><button class="btn primary" id="slipusb" type="button">🧾 小票机打印</button><button class="btn" id="slipusbsw" type="button">🔄 换打印机</button><label class="prnw">纸宽 <select id="prnwsel" aria-label="小票纸宽"><option value="80">80mm</option><option value="58">58mm</option></select></label></div><p class="status" id="slipstat" role="status"></p></div>
 </div>
 
 <div class="finder" id="audp" hidden>
@@ -4079,10 +4079,21 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // ---- USB 小票机（ESC/POS）：平板用 OTG 线插上；图片按点阵打印，西语字母不会乱码 ----
   const PRN = { dev: null, ep: 0 };
   const prnW = () => { try { return localStorage.getItem('prnW') === '58' ? 384 : 576; } catch (e) { return 576; } };
+  const prnKey = (d) => [d.vendorId, d.productId, d.serialNumber || ''].join(':');
+  // 换打印机：重新选一台，记住它；以前选过的别的机器都忘掉，下次不会再连错
+  async function prnPick(st) {
+    if (!navigator.usb) { st.textContent = '这个浏览器不能直接连 USB 小票机。请用安卓平板或电脑上的 Chrome。'; return; }
+    try { if (PRN.dev && PRN.dev.opened) await PRN.dev.close(); } catch (e) {} PRN.dev = null;
+    let dev; try { dev = await navigator.usb.requestDevice({ filters: [] }); } catch (e) { st.textContent = e && e.name === 'NotFoundError' ? '' : '没选到小票机。'; return; }
+    try { localStorage.setItem('prnDev', prnKey(dev)); } catch (e) {}
+    for (const d of await navigator.usb.getDevices()) if (d !== dev && prnKey(d) !== prnKey(dev) && d.forget) { try { await d.forget(); } catch (e) {} }
+    st.textContent = `换好了：${dev.productName || dev.manufacturerName || '小票机'}。现在点“🧾 小票机打印”。`;
+  }
   async function prnOpen(ask) {
     if (!navigator.usb) throw { m: '这个浏览器不能直接连 USB 小票机。请用安卓平板或电脑上的 Chrome；或者点“系统打印”。' };
     if (PRN.dev && PRN.dev.opened) return PRN;
-    let dev = (await navigator.usb.getDevices())[0];
+    const list = await navigator.usb.getDevices(); let want = ''; try { want = localStorage.getItem('prnDev') || ''; } catch (e) {}
+    let dev = list.find((d) => prnKey(d) === want) || list[0];
     if (!dev) { if (!ask) throw { m: 'need' }; try { dev = await navigator.usb.requestDevice({ filters: [] }); } catch (e) { throw { m: e && e.name === 'NotFoundError' ? '' : '没选到小票机。' }; } }
     await dev.open(); if (!dev.configuration) await dev.selectConfiguration(1);
     let pick = null;
@@ -4090,7 +4101,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (!pick) throw { m: '这台 USB 设备不像小票机（找不到打印的接口）。' };
     try { await dev.claimInterface(pick.itf.interfaceNumber); } catch (e) { throw { m: '小票机被别的程序占着。电脑上要先装 WinUSB 驱动；平板拔掉再插一次 USB 线试试。' }; }
     if (pick.alt.alternateSetting) { try { await dev.selectAlternateInterface(pick.itf.interfaceNumber, pick.alt.alternateSetting); } catch (e) {} }
-    PRN.dev = dev; PRN.ep = pick.ep.endpointNumber; return PRN;
+    PRN.dev = dev; PRN.ep = pick.ep.endpointNumber; try { localStorage.setItem('prnDev', prnKey(dev)); } catch (e) {} return PRN;
   }
   function escposRaster(cv) {
     const W = cv.width, H = cv.height, bw = Math.ceil(W / 8), px = cv.getContext('2d').getImageData(0, 0, W, H).data, parts = [new Uint8Array([0x1b, 0x40])];
@@ -4130,6 +4141,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('slipcopy').addEventListener('click', async () => { if (!SLIP) return; let ok = false; try { await navigator.clipboard.writeText(slipText(SLIP)); ok = true; } catch (e) {} $('slipstat').textContent = ok ? '文字复制好了，到 WhatsApp 粘贴。' : '复制不了。'; });
   $('oslip').addEventListener('click', () => { if (SLIP) openSlip(SLIP); });
   $('slipusb').addEventListener('click', () => prnSlip(SLIP, $('slipstat'), true));
+  $('slipusbsw').addEventListener('click', () => prnPick($('slipstat')));
   $('oprint').addEventListener('click', () => prnSlip(SLIP, $('oprst'), true));
   try { $('prnwsel').value = localStorage.getItem('prnW') === '58' ? '58' : '80'; } catch (e) {}
   $('prnwsel').addEventListener('change', () => { try { localStorage.setItem('prnW', $('prnwsel').value); } catch (e) {} });
