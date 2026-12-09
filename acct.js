@@ -101,7 +101,7 @@
       go.disabled = false;
     });
     iP.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go.click(); });
-    c.append(gBtn(say), el('div', 'or', '或者用邮箱'), fE, fP, go, msg, btn('忘记密码？', 'link', () => forgot(iE.value.trim())));
+    c.append(fE, fP, go, msg, btn('忘记密码？', 'link', () => forgot(iE.value.trim())), el('div', 'or', '或者'), gBtn(say));
     const alt = el('div', 'card');
     alt.append(btn('第一次用？注册新账号', '', () => signup()), el('p', 'hint', '不登录也能看商品。注册后要等老板给你开权限，才能开单、看库存这些。'));
     inn.append(c, alt); (email ? iP : iE).focus();
