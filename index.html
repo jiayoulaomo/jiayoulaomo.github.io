@@ -863,7 +863,7 @@ body.scwon .sheet-bar{top:0}
 .scau{display:flex;gap:5px;align-items:center;font-size:14px}
 #scerr{position:absolute;left:0;right:0;top:0;bottom:130px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;font-size:17px;line-height:1.6}
 #scw{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:45;width:auto;max-width:560px;margin:0 auto;background:#15181b;color:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
-#scwv{display:block;width:100%;height:min(300px,32vh);object-fit:cover;background:#000}
+#scwv{display:block;width:100%;height:25vh;object-fit:cover;background:#000}
 #scw .scwaim{left:9%;right:9%;top:37%;height:24%;border-radius:6px;background-size:26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px}
 #scw.shot #scwv,#scw.shot .scwaim{display:none}
 #scwx{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:600 18px/1 var(--font-body);cursor:pointer;padding:0}
@@ -994,7 +994,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="finder" id="rec" hidden>
   <div class="sheet-bar"><button class="btn" id="rback" type="button">返回</button><span class="t" id="rtitle">仓库</span></div>
   <div class="finder-body">
-    <div class="acc-tabs wh-tabs" id="whtabs"><button type="button" data-t="stock">库存</button><button type="button" data-t="po">在途</button><button type="button" data-t="in">入库</button><button type="button" data-t="mv">调货</button><button type="button" data-t="ck">盘点</button><button type="button" data-t="rec">记录</button></div>
+    <div class="acc-tabs wh-tabs" id="whtabs"><button type="button" data-t="stock">库存</button><button type="button" data-t="po">叫货</button><button type="button" data-t="in">入库</button><button type="button" data-t="mv">调货</button><button type="button" data-t="ck">盘点</button><button type="button" data-t="rec">记录</button></div>
     <div id="wh-stock" class="acc-sec">
       <div class="locpick" id="whloc"></div>
       <div class="search"><input id="whq" type="search" autocomplete="off" placeholder="找编码或款式" aria-label="找"><button id="whqclear" type="button">清空</button></div>
@@ -1007,7 +1007,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       <div id="pform" class="acc-sec" hidden>
         <div class="search"><input id="pq" type="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="pqclear" type="button">清空</button></div>
         <div class="grid mini" id="pres"></div>
-        <button class="btn" id="pfree" type="button">＋ 图库里没有的衣服</button>
+        <div class="ofrow"><button class="btn" id="phand" type="button">📝 手写单</button><input id="phandin" type="file" accept="image/*" hidden><button class="btn" id="pfree" type="button">＋ 图库里没有的衣服</button></div>
         <section class="box"><h2>叫了哪些货</h2><ol class="olines" id="plines"></ol><div class="ototal"><span id="pcount"></span></div></section>
         <div class="box">
           <div class="field"><label for="ponote">供应商 / 备注</label><input id="ponote" type="text" autocomplete="off"></div>
@@ -1021,7 +1021,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <div id="wh-in" hidden>
       <div class="search"><input id="iq" type="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="iqclear" type="button">清空</button></div>
       <div class="grid mini" id="ires"></div>
-      <button class="btn" id="ifree" type="button">＋ 图库里没有的衣服</button>
+      <div class="ofrow"><button class="btn" id="ihand" type="button">📝 手写单</button><input id="ihandin" type="file" accept="image/*" hidden><button class="btn" id="ifree" type="button">＋ 图库里没有的衣服</button></div>
       <section class="box"><h2>这次到的货</h2><ol class="olines" id="ilines"></ol><div class="ototal"><span id="icount"></span><b id="itotal"></b></div></section>
       <div class="box">
         <div class="field"><label for="idate">到货时间</label><input id="idate" type="datetime-local"></div>
@@ -2217,7 +2217,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const q = stockOf(it.id), lq = locQty(it.id), tr = transitOf(it.id);
     d.appendChild(mk('b', 'sbn' + (q !== null && q <= 0 ? ' out' : ''), q === null ? '—' : `${q} 件`));
     const bits = q === null ? [] : LOCS.filter((l) => lq[l]).map((l) => `${l} ${lq[l]}`);
-    if (tr) bits.push(`在途 ${tr}`);
+    if (tr) bits.push(`叫货 ${tr}`);
     if (bits.length) d.appendChild(mk('span', 'locs', bits.join(' · ')));
   }
   function renderStock(it, e) {
@@ -2230,7 +2230,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     n.textContent = q === null ? '还没有记录' : q < 0 ? `${q} 件` : q === 0 ? '0 件 · 缺货' : `${q} 件`;
     const lb = $('sblocs'); lb.textContent = '';
     if (q !== null) { const lq = locQty(it.id); for (const l of LOCS) { const sp = document.createElement('span'); if (lq[l] < 0) sp.className = 'neg'; sp.textContent = l; const bb = document.createElement('b'); bb.textContent = lq[l]; sp.appendChild(bb); lb.appendChild(sp); } }
-    { const tr = transitOf(it.id); if (tr) { const sp = document.createElement('span'); sp.className = 'tr'; sp.textContent = '在途（叫了还没到）'; const bb = document.createElement('b'); bb.textContent = tr; sp.appendChild(bb); lb.appendChild(sp); } }
+    { const tr = transitOf(it.id); if (tr) { const sp = document.createElement('span'); sp.className = 'tr'; sp.textContent = '叫货（叫了还没到）'; const bb = document.createElement('b'); bb.textContent = tr; sp.appendChild(bb); lb.appendChild(sp); } }
     const ownerCan = !EMP && canWrite && !!db, empCan = EMP && !PREVIEW && !!db && !!ME;
     $('sbin').disabled = $('sbmv').disabled = !ownerCan || sbBusy;
     $('sbout').disabled = !(ownerCan || empCan) || sbBusy;
@@ -2933,7 +2933,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const btn = (t, fn, cls) => { const b = mk('button', 'btn' + (cls ? ' ' + cls : ''), t); b.type = 'button'; b.addEventListener('click', fn); acts.appendChild(b); return b; };
     if (it) btn('看商品', () => { location.hash = it.id; });
     if (m.t === 'po') {
-      btn('去在途看', () => { whTab = 'po'; poOpenId = m.pid; whRender(); });
+      btn('去叫货看', () => { whTab = 'po'; poOpenId = m.pid; whRender(); });
       if (db && canWrite && PO.has(m.pid)) {
         const armed = recArm === rk && Date.now() - recArmT < 5000;
         btn(armed ? '确定删除？' : '删除这条', async () => {
@@ -4069,7 +4069,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   });
   function csvText() {
     const cost = SEECOST;
-    const head = ['编码', '售价'].concat(cost ? ['进价'] : []).concat(['库存', '本店', '花店', '16街', '在途', '牌子', '分类', '日期', '款式']);
+    const head = ['编码', '售价'].concat(cost ? ['进价'] : []).concat(['库存', '本店', '花店', '16街', '叫货', '牌子', '分类', '日期', '款式']);
     const esc = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
     const codeCell = (c) => (/^\d+$/.test(c) ? `="${c}"` : c);
     const rows = ITEMS.filter((x) => { const e = E(x); return !e.deleted && !e.pending; }).sort((a, b) => String(E(a).code || '').localeCompare(String(E(b).code || ''), 'en', { numeric: true }))
@@ -5833,12 +5833,18 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     for (const t of list) { const k = codeKey(t), h = keyMap.get(k); if (h && h.length === 1 && !(/^\d{1,3}$/.test(k))) take(h[0]); }
     if (!out.length) for (const t of list) { const k = codeKey(t); if (/^\d+$/.test(k)) continue; const h = foldMap.get(cfold(k)); if (h && h.length === 1) take(h[0]); }
     if (!out.length) for (const t of list) { const k = codeKey(t); if (k.length < 5 || !/[A-Z]/.test(k) || !/\d/.test(k)) continue; const r = codeResolve([k]); if (r.it) take(r.it); }
-    // 认到的是纯数字（8026），图库里还有前面多个字母的（W8026#）：吊牌上数字前面有字（哪怕认得不准，比如 V）就认成带字母的那款
-    for (let i = 0; i < out.length; i++) { const sib = digitSib(out[i]); if (!sib.length) continue; for (const t of list) { const k = codeKey(t); if (!/[A-Z]/.test(k)) continue; const hit = sib.find((x) => lev1(cfold(codeKey(E(x).code)), cfold(k))); if (hit) { out[i] = String(E(hit).code); break; } } }
     return [...new Set(out)].slice(0, 4);
   }
-  // 纯数字编码的“兄弟”：图库里前面多一两个字母的（8026 → W8026#）
-  function digitSib(c) { const k = codeKey(c); if (!/^\d{3,}$/.test(k)) return []; const re = new RegExp('^[A-Z]{1,3}' + k + '$'), o = []; for (const x of ITEMS) { const e = E(x); if (!e.deleted && !e.pending && e.code && re.test(codeKey(e.code))) o.push(x); } return o; }
+  // 编码只差一两个字的别的款（8026 和 W8026#）：价格不一样就是不同的款，扫到时全部列出来让人点
+  function nearSibs(it) {
+    const k = codeKey(E(it).code); if (k.length < 4) return [it];
+    const out = [it];
+    // 只算“多一两个字/少一两个字”（8026 ⊂ W8026），认错一个数字的（YS44、YS14）不算
+    for (const x of ITEMS) { if (x === it) continue; const e = E(x); if (e.deleted || e.pending || !e.code) continue; const k2 = codeKey(e.code), d = Math.abs(k2.length - k.length); if (d >= 1 && d <= 2 && k2.length >= 3 && (k2.includes(k) || k.includes(k2))) out.push(x); }
+    if (out.length < 2) return [it];
+    const p = String(E(it).price); if (p !== '9999' && out.every((x) => String(E(x).price) === p)) return [it]; // 价格全一样：当同一款（批次不同）
+    return out.slice(0, 8);
+  }
   // ---- Google 模型（老板在 Supabase 后台接的 hand）：扫描、手写单都先用它；免费次数用完先用手机，过一会儿自动换回来 ----
   const GEM = { until: Number(localStorage.getItem('gemUntil')) || 0, fails: Number(localStorage.getItem('gemFails')) || 0, off: false, scanOk: true, why: '' };
   // 没用上 Google 的原因，说给人听
@@ -5883,10 +5889,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
           if (!L.codes.length) { const cc = (a.codes || []).map(String).filter((c) => /[A-Za-z]/.test(c) && (c.match(/\d/g) || []).length >= 2 && norm(c).length >= 5); L.code = cc[0] || ''; if (L.code) L.near = codeResolve([L.code]).cands.slice(0, 12); } // 太短的（像把“STYLE”认成 TLL1）不算
         }
       } catch (e) { if (!gP) throw e; }
-      const unsure = L && L.codes.length && gP && L.codes.every((c) => digitSib(c).length); // 8026 还是 W8026#：问问 Google
-      if (L && L.codes.length && !unsure) { OCR_SEEN = L.seen; OCR_CODE = ''; OCR_NEAR = []; return L.codes; }
+      if (L && L.codes.length) { OCR_SEEN = L.seen; OCR_CODE = ''; OCR_NEAR = []; return L.codes; }
       const G = gP ? await gP : [];
-      if (unsure) { const g = G.filter((c) => codeResolve([c]).it || scExact(c)); OCR_SEEN = L.seen; OCR_CODE = ''; OCR_NEAR = []; return g.length ? g : L.codes; }
       if (G.length) {
         OCR_SEEN = G.join(' ').slice(0, 48); OCR_CODE = ''; OCR_NEAR = [];
         const ok = G.filter((c) => codeResolve([c]).it || scExact(c) || prefixItem(c)); if (ok.length) return ok;
@@ -5912,6 +5916,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const D = curDraft(); let it = item || scExact(code) || (BCM[key] ? scExact(BCM[key]) : null), ln, cands = [];
     if (!it && !isBar(code)) { const r = codeResolve([code]); if (r.it) it = r.it; else cands = r.cands || []; }
     if (!it && !tmp) it = prefixItem(code);
+    if (it && !item && !tmp) { const sb = nearSibs(it); if (sb.length > 1) { scNear(sb); scStat(`读到 ${code}，图库里有 ${sb.length} 款编码很像\n点图看大图，点“进单”加进单子`); return false; } } // 8026 和 W8026# 这种：都列出来
     if (!it && !tmp) {
       if (cands.length) { scNear(cands); scStat(`读到 ${code}，图库里有 ${cands.length} 款像的\n点图看大图，点“进单”加进单子`); }
       else { scNear([], code); scStat(`扫到 ${code}，图库里没有这个编码\n是新款的话，点下面“当新款加进单子”`, true); }
@@ -6228,6 +6233,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     for (const l of d.lines) {
       const q = num(l.qty), p = num(l.price), am = num(l.amount), sub = num(l.sub), raw = [l.code || '', l.text || ''].join(' ');
       if (q && p) { const bad = sub && Math.abs(q * p - sub) > 0.5; lines.push({ q: Math.round(q), price: p, sub: Math.round(q) * p, raw, unsure: bad || l.sure === false }); }
+      else if (q && l.code) lines.push({ q: Math.round(q), price: 0, sub: 0, raw, code: String(l.code).trim(), unsure: l.sure === false }); // 只有“编码 件数”：价格按图库
       else if (am || sub) lines.push({ q: 1, price: am || sub, sub: am || sub, raw, lump: true, unsure: l.sure === false });
     }
     const sum = lines.reduce((t, l) => t + l.sub, 0), tot = num(d.total);
@@ -6249,8 +6255,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     let linked = 0;
     for (const g of got) {
       let it = null; for (const tok of String(g.raw || '').split(/\s+/)) { const k = tok.replace(/^[^A-Za-z0-9#]+|[^A-Za-z0-9#]+$/g, ''); if (k.length >= 3 && /[A-Za-z]/.test(k) && /\d/.test(k)) { it = scExact(k); if (it) break; } }
-      if (it) { const { ln } = lineFor(D.lines, it); ln.q = (ln.q || 0) + g.q; ln.price = g.price; linked++; }
-      else D.lines.push({ k: newLineKey(), item: '', code: '', price: g.price, q: g.q });
+      if (it) { const { ln } = lineFor(D.lines, it); ln.q = (ln.q || 0) + g.q; if (g.price > 0) ln.price = g.price; linked++; }
+      else D.lines.push({ k: newLineKey(), item: '', code: g.code || '', price: g.price > 0 ? g.price : null, q: g.q });
     }
     saveOrd(); renderOrd(); renderTabs(); try { updTotals(); } catch (e) {}
     const pcs = got.reduce((t, g) => t + g.q, 0), money = (v) => '$' + Number(v).toLocaleString('en-US');
@@ -6270,6 +6276,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     let it = scExact(code) || (BCM[key] ? scExact(BCM[key]) : null); let cands = [];
     if (!it && !isBar(code)) { const r = codeResolve([code]); it = r.it; cands = r.cands || []; }
     if (!it) it = prefixItem(code);
+    if (it) { const sb = nearSibs(it); if (sb.length > 1) { cands = sb; it = null; } } // 编码很像的好几款：都列出来让人点
     const ordOpen = !$('ord').hidden || !$('scan').hidden;
     if (ordOpen && (db && canWrite)) {
       if (!it) {
@@ -6612,14 +6619,14 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
     rows.sort((a, b) => b[3] - a[3]);
     let pcs = 0, neg = 0; for (const r of rows) { if (r[3] > 0) pcs += r[3]; else if (r[3] < 0) neg++; }
     let trAll = 0; for (const p0 of PO.values()) if (p0.status === 'open') for (const l of p0.lines || []) trAll += l.q || 0;
-    $('whsum').textContent = rows.length ? `${whLoc === '全部' ? '一共' : whLoc}有 ${rows.filter((r) => r[3] > 0).length} 款、${pcs} 件` + (neg ? `；${neg} 款是负数` : '') + (whLoc === '全部' && trAll ? `；在途 ${trAll} 件` : '') : (raw ? '没找到。' : `${whLoc}还没有记过库存。`);
+    $('whsum').textContent = rows.length ? `${whLoc === '全部' ? '一共' : whLoc}有 ${rows.filter((r) => r[3] > 0).length} 款、${pcs} 件` + (neg ? `；${neg} 款是负数` : '') + (whLoc === '全部' && trAll ? `；叫货 ${trAll} 件` : '') : (raw ? '没找到。' : `${whLoc}还没有记过库存。`);
     const ol = $('whlist'); ol.textContent = '';
     for (const [it, e, lq, q] of rows.slice(0, 300)) {
       const li = mk('li');
       const th = mk('div', 'th'); th.appendChild(ph(it, false)); li.appendChild(th);
       li.appendChild(mk('span', 'c', e.code || '（没编码）'));
       li.appendChild(mk('span', 'q' + (q < 0 ? ' neg' : ''), q + ' 件'));
-      { const tr = transitOf(it.id); li.appendChild(mk('span', 's', `本店 ${lq['本店']} · 花店 ${lq['花店']} · 16街 ${lq['16街']}` + (tr ? ` · 在途 ${tr}` : '') + ` · ${priceText(e.price)}` + (it.up && !it.asset ? ' · 没图片' : ''))); }
+      { const tr = transitOf(it.id); li.appendChild(mk('span', 's', `本店 ${lq['本店']} · 花店 ${lq['花店']} · 16街 ${lq['16街']}` + (tr ? ` · 叫货 ${tr}` : '') + ` · ${priceText(e.price)}` + (it.up && !it.asset ? ' · 没图片' : ''))); }
       li.addEventListener('click', () => { location.hash = it.id; });
       ol.appendChild(li);
     }
@@ -6632,7 +6639,7 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
   const nowLocal = () => { const n = new Date(); return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}T${pad(n.getHours())}:${pad(n.getMinutes())}`; };
   function openRcv() {
     if (!idateTouched || !$('idate').value) $('idate').value = nowLocal();
-    $('ifree').hidden = $('iok').disabled = !P('rcv');
+    $('ifree').hidden = $('iok').disabled = !P('rcv'); $('ihand').hidden = $('ifree').hidden;
     $('inote').value = RC.note || '';
     renderIres(); renderRcv();
     if (!P('rcv')) istat('你没有入库权限。', true);
@@ -6764,7 +6771,7 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
   $('idate').addEventListener('input', () => { idateTouched = true; });
   $('iok').addEventListener('click', submitRcv);
 
-  // ---- 在途：叫了货还没到 ----
+  // ---- 叫货：叫了货还没到 ----
   function transitOf(id) { let n = 0; for (const p0 of PO.values()) if (p0.status === 'open') for (const l of p0.lines || []) if (l.item === id) n += l.q || 0; return n; }
   function pstat(t, err) { $('pstat').textContent = t || ''; $('pstat').classList.toggle('err', !!err); }
   function savePD() { try { localStorage.setItem('po_draft', JSON.stringify(PD)); } catch (e) {} }
@@ -6886,6 +6893,73 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
   $('pok').addEventListener('click', savePO);
   $('pq').addEventListener('input', renderPres);
   $('pqclear').addEventListener('click', () => { $('pq').value = ''; renderPres(); $('pq').focus(); });
+  // ---- 入库、叫货的手写单：一行一般是“编码 件数”（价格不管）。先用 Google 读，读不了用手机 ----
+  function stockItem(code) {
+    const c = String(code || '').trim(); if (norm(c).length < 2) return null;
+    const it = scExact(c) || codeResolve([c]).it || prefixItem(c); if (it) return it;
+    const k = codeKey(c), same = ITEMS.filter((x) => { const e = E(x); return !e.deleted && !e.pending && codeKey(e.code) === k; }); // 同一个编码好几张：用最新的
+    return same.length ? same.slice().sort((a, b) => String(E(b).date || '').localeCompare(String(E(a).date || '')))[0] : null;
+  }
+  // 按行把字排好（不拆左右两段：编码和件数常常隔得很开）
+  function stockRows(words) {
+    const ws = words.filter((w) => String(w.text).trim()).map((w) => ({ t: String(w.text), x: w.x || 0, y: w.y || 0, h: Math.max(1, w.h || 1) })).sort((a, b) => a.y - b.y), rows = [];
+    for (const w of ws) { const r = rows.find((r) => Math.abs(r.y - w.y) < Math.max(r.h, w.h) * 0.6); if (r) { r.ws.push(w); r.h = Math.max(r.h, w.h); } else rows.push({ y: w.y, h: w.h, ws: [w] }); }
+    return rows.map((r) => ({ ws: r.ws.sort((a, b) => a.x - b.x).map((w) => w.t) }));
+  }
+  async function stockAI(file) {
+    if (gemCool() || !gemApi()) return null;
+    let b64 = ''; try { b64 = await gemB64(file, 1600); } catch (e) { return null; }
+    const d = await gemCall({ img: b64 }, 60000); if (!d || d.err || !Array.isArray(d.lines)) return null;
+    const num = (v) => { const n = Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? Math.round(n) : 0; }, out = [];
+    for (const l of d.lines) { const code = String(l.code || '').trim(), q = num(l.qty) || num(l.amount) || num(l.sub); if (code || q) out.push({ code, q }); }
+    return out;
+  }
+  // 手机自己读：一行里认得出图库编码的那个字当编码，后面的数当件数
+  async function stockLocal(file) {
+    let best = [];
+    for (const rot of [0, 270, 90, 180]) {
+      const img = await handRot(file, rot), rows = stockRows(await window.__ppWords(img, null, false, 960)), got = [];
+      for (const r of rows) {
+        let it = null, ci = -1, cj = -1;
+        for (let i = 0; i < r.ws.length && !it; i++) for (let j = Math.min(r.ws.length, i + 2); j > i && !it; j--) { const t = r.ws.slice(i, j).join(''); if (/[A-Za-z0-9]/.test(t) && /\d/.test(t) && norm(t).length >= 3) { it = stockItem(t); if (it) { ci = i; cj = j; } } }
+        const rest = it ? r.ws.slice(0, ci).concat(r.ws.slice(cj)) : r.ws.slice(1);
+        let q = 0; for (const t of rest) { const n = handNorm(t).replace(/[^0-9]/g, ''); if (/^[1-9]\d{0,2}$/.test(n)) q = Number(n); }
+        const code = it ? String(E(it).code) : (/[A-Za-z]/.test(r.ws[0] || '') && /\d/.test(r.ws[0] || '') ? r.ws[0] : '');
+        if (code) got.push({ code, q, it });
+      }
+      if (got.filter((g) => g.it).length > best.filter((g) => g.it).length) best = got;
+      if (best.filter((g) => g.it).length >= 2) break;
+    }
+    return best;
+  }
+  async function stockHand(file, say, add) {
+    say('正在读手写单…'); let L = null, note = '';
+    const A = await stockAI(file); if (A && A.length) L = A; else if (gemApi() && (gemCool() || GEM.why)) note = gemCool() ? 'Google 模型的免费次数暂时用完了，这次用手机自己读的，可能不太准。' : `这次没用上 Google 模型（${gemWhy()}），是手机自己读的，可能不太准。`;
+    if (!L) { try { if (!window.__ppWords) throw new Error('no ocr'); L = await stockLocal(file); } catch (e) { say('这台手机读不了手写单（识别程序没下载成功），请检查网络后再试。', true); return; } }
+    if (!L.length) { say('没认出“编码 件数”。拍清楚一点、正一点再试。', true); return; }
+    let hit = 0, nq = 0; const miss = [];
+    for (const g of L) { const it = g.it || stockItem(g.code); if (it) hit++; else if (g.code) miss.push(g.code); if (!g.q) nq++; add(it, g.code, g.q || 0); }
+    say(`从手写单读到 ${L.length} 行：${hit} 行对上了图库` + (miss.length ? `，${miss.length} 行图库里没有（${miss.slice(0, 6).join('、')}），当新款加进来了` : '') + (nq ? `，${nq} 行没读到件数` : '') + '。请对照原图核对。', !!miss.length || !!nq);
+    if (note) say(null, null, note); // 补充说明单独一段（翻译按段对）
+  }
+  $('ihand').addEventListener('click', () => $('ihandin').click());
+  $('ihandin').addEventListener('change', async (ev) => {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    await stockHand(f, (t, err, extra) => { if (extra) $('istat').appendChild(document.createTextNode(' ' + extra)); else istat(t, err); }, (it, code, q) => {
+      let ln; if (it) ln = lineFor(RC.lines, it).ln; else { ln = RC.lines.find((l) => !l.item && code && norm(l.code) === norm(code)); if (!ln) { ln = { k: newLineKey(), item: '', code: String(code || '').slice(0, 60), price: null, cost: null, qs: {} }; RC.lines.push(ln); } }
+      if (!ln.qs) ln.qs = {}; const l = LOCS.includes(ln.act) ? ln.act : '本店'; ln.act = l; ln.qs[l] = (ln.qs[l] || 0) + q;
+    });
+    saveRcv(); renderIres(); renderRcv(); try { updRcvTotals(); } catch (e) {}
+  });
+  $('phand').addEventListener('click', () => $('phandin').click());
+  $('phandin').addEventListener('change', async (ev) => {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    await stockHand(f, (t, err, extra) => { if (extra) $('pstat').appendChild(document.createTextNode(' ' + extra)); else pstat(t, err); }, (it, code, q) => {
+      let ln; if (it) ln = lineFor(PD.lines, it).ln; else { ln = PD.lines.find((l) => !l.item && code && norm(l.code) === norm(code)); if (!ln) { ln = { k: newLineKey(), item: '', code: String(code || '').slice(0, 60), price: null, q: 0 }; PD.lines.push(ln); } }
+      ln.q = (ln.q || 0) + q;
+    });
+    savePD(); renderPres(); renderPlines(); try { ptotal(); } catch (e) {}
+  });
   $('pfree').addEventListener('click', () => { const ln = { k: newLineKey(), item: '', code: '', price: null, q: 0 }; PD.lines.push(ln); freeLine('pq', $('plines'), ln, savePD, () => { renderPres(); renderPlines(); }); });
   $('ponote').addEventListener('input', () => { PD.note = $('ponote').value; savePD(); });
   $('iclear').addEventListener('click', () => { if (RC.lines.length && Date.now() - rcvArm > 5000) { rcvArm = Date.now(); istat('再点一次“清空”就清掉这张入库单（不会入库）。'); return; } rcvArm = 0; RC = newRcv(); saveRcv(); openRcv(); istat('清空了。'); });
@@ -7075,7 +7149,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
       const cs = await readCodes(b, SW.ctl.signal);
       if ($('scw').hidden) return;
       const r = codeResolve(cs);
-      if (r.it) { swHit(r.it, ''); return true; }
+      if (r.it) { const sb = nearSibs(r.it); if (sb.length > 1) { swStat(`读到 ${cs.join('、')}\n还有 ${sb.length - 1} 款编码很像，点一下打开`); swCands(sb, `读到 ${cs.join('、')}，这几款编码很像`); return true; } swHit(r.it, ''); return true; }
       else if (r.cands.length) { swStat(`读到 ${cs.join('、')}\n像这几款，点一下打开`); swCands(r.cands, `读到 ${cs.join('、')}，可能是这些`); }
       else if (OCR_CODE && OCR_NEAR.length) { swStat(`读到 ${OCR_CODE}，图库里没有一样的\n像这几款，点一下打开`); if (SW.near !== OCR_CODE) { SW.near = OCR_CODE; swCands(OCR_NEAR, `读到 ${OCR_CODE}，可能是这些`); } }
       else if (OCR_CODE) swStat(`读到 ${OCR_CODE}\n图库里没有这个编码`, 'err');
@@ -7099,7 +7173,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     try {
       SW.stream = await camOpen();
       const v = $('scwv'); v.srcObject = SW.stream; await v.play();
-      const fitH = () => { if (v.videoWidth) v.style.height = Math.round(Math.min(innerHeight * 0.5, 460, v.clientWidth * v.videoHeight / v.videoWidth)) + 'px'; swDock(); }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
+      const fitH = () => { if (v.videoWidth) v.style.height = Math.round(Math.min(innerHeight * 0.25, v.clientWidth * v.videoHeight / v.videoWidth)) + 'px'; swDock(); }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
     } catch (e) {
       SW.stream = null; w.classList.add('shot'); $('scwshot').hidden = false; $('scwread').hidden = true;
       swStat('这里打不开实时摄像头（' + ((e && e.name) || '?') + '），\n点“拍一张”连着拍，拍完自动打开。'); return;

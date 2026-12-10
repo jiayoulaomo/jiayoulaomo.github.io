@@ -759,7 +759,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
 <div class="finder" id="rec" hidden>
   <div class="sheet-bar"><button class="btn" id="rback" type="button">返回</button><span class="t" id="rtitle">仓库</span></div>
   <div class="finder-body">
-    <div class="acc-tabs wh-tabs" id="whtabs"><button type="button" data-t="stock">库存</button><button type="button" data-t="po">在途</button><button type="button" data-t="in">入库</button><button type="button" data-t="mv">调货</button><button type="button" data-t="ck">盘点</button><button type="button" data-t="rec">记录</button></div>
+    <div class="acc-tabs wh-tabs" id="whtabs"><button type="button" data-t="stock">库存</button><button type="button" data-t="po">叫货</button><button type="button" data-t="in">入库</button><button type="button" data-t="mv">调货</button><button type="button" data-t="ck">盘点</button><button type="button" data-t="rec">记录</button></div>
     <div id="wh-stock" class="acc-sec">
       <div class="locpick" id="whloc"></div>
       <div class="search"><input id="whq" type="search" autocomplete="off" placeholder="找编码或款式" aria-label="找"><button id="whqclear" type="button">清空</button></div>
@@ -1706,7 +1706,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
     const q = stockOf(it.id), lq = locQty(it.id), tr = transitOf(it.id);
     d.appendChild(mk('b', 'sbn' + (q !== null && q <= 0 ? ' out' : ''), q === null ? '—' : `${q} 件`));
     const bits = q === null ? [] : LOCS.filter((l) => lq[l]).map((l) => `${l} ${lq[l]}`);
-    if (tr) bits.push(`在途 ${tr}`);
+    if (tr) bits.push(`叫货 ${tr}`);
     if (bits.length) d.appendChild(mk('span', 'locs', bits.join(' · ')));
   }
   function renderStock(it, e) {
@@ -1719,7 +1719,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
     n.textContent = q === null ? '还没有记录' : q < 0 ? `${q} 件` : q === 0 ? '0 件 · 缺货' : `${q} 件`;
     const lb = $('sblocs'); lb.textContent = '';
     if (q !== null) { const lq = locQty(it.id); for (const l of LOCS) { const sp = document.createElement('span'); if (lq[l] < 0) sp.className = 'neg'; sp.textContent = l; const bb = document.createElement('b'); bb.textContent = lq[l]; sp.appendChild(bb); lb.appendChild(sp); } }
-    { const tr = transitOf(it.id); if (tr) { const sp = document.createElement('span'); sp.className = 'tr'; sp.textContent = '在途（叫了还没到）'; const bb = document.createElement('b'); bb.textContent = tr; sp.appendChild(bb); lb.appendChild(sp); } }
+    { const tr = transitOf(it.id); if (tr) { const sp = document.createElement('span'); sp.className = 'tr'; sp.textContent = '叫货（叫了还没到）'; const bb = document.createElement('b'); bb.textContent = tr; sp.appendChild(bb); lb.appendChild(sp); } }
     const ownerCan = !EMP && canWrite && !!db, empCan = EMP && !PREVIEW && !!db && !!ME;
     $('sbin').disabled = $('sbmv').disabled = !ownerCan || sbBusy;
     $('sbout').disabled = !(ownerCan || empCan) || sbBusy;
@@ -2380,7 +2380,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
     const btn = (t, fn, cls) => { const b = mk('button', 'btn' + (cls ? ' ' + cls : ''), t); b.type = 'button'; b.addEventListener('click', fn); acts.appendChild(b); return b; };
     if (it) btn('看商品', () => { location.hash = it.id; });
     if (m.t === 'po') {
-      btn('去在途看', () => { whTab = 'po'; poOpenId = m.pid; whRender(); });
+      btn('去叫货看', () => { whTab = 'po'; poOpenId = m.pid; whRender(); });
       if (db && canWrite && PO.has(m.pid)) {
         const armed = recArm === rk && Date.now() - recArmT < 5000;
         btn(armed ? '确定删除？' : '删除这条', async () => {
@@ -3485,7 +3485,7 @@ h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSon
   });
   function csvText() {
     const cost = SEECOST;
-    const head = ['编码', '售价'].concat(cost ? ['进价'] : []).concat(['库存', '本店', '花店', '16街', '在途', '牌子', '分类', '日期', '款式']);
+    const head = ['编码', '售价'].concat(cost ? ['进价'] : []).concat(['库存', '本店', '花店', '16街', '叫货', '牌子', '分类', '日期', '款式']);
     const esc = (v) => { const t = v === null || v === undefined ? '' : String(v); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
     const codeCell = (c) => (/^\d+$/.test(c) ? `="${c}"` : c);
     const rows = ITEMS.filter((x) => { const e = E(x); return !e.deleted && !e.pending; }).sort((a, b) => String(E(a).code || '').localeCompare(String(E(b).code || ''), 'en', { numeric: true }))
@@ -4945,14 +4945,14 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
     rows.sort((a, b) => b[3] - a[3]);
     let pcs = 0, neg = 0; for (const r of rows) { if (r[3] > 0) pcs += r[3]; else if (r[3] < 0) neg++; }
     let trAll = 0; for (const p0 of PO.values()) if (p0.status === 'open') for (const l of p0.lines || []) trAll += l.q || 0;
-    $('whsum').textContent = rows.length ? `${whLoc === '全部' ? '一共' : whLoc}有 ${rows.filter((r) => r[3] > 0).length} 款、${pcs} 件` + (neg ? `；${neg} 款是负数` : '') + (whLoc === '全部' && trAll ? `；在途 ${trAll} 件` : '') : (raw ? '没找到。' : `${whLoc}还没有记过库存。`);
+    $('whsum').textContent = rows.length ? `${whLoc === '全部' ? '一共' : whLoc}有 ${rows.filter((r) => r[3] > 0).length} 款、${pcs} 件` + (neg ? `；${neg} 款是负数` : '') + (whLoc === '全部' && trAll ? `；叫货 ${trAll} 件` : '') : (raw ? '没找到。' : `${whLoc}还没有记过库存。`);
     const ol = $('whlist'); ol.textContent = '';
     for (const [it, e, lq, q] of rows.slice(0, 300)) {
       const li = mk('li');
       const th = mk('div', 'th'); th.appendChild(ph(it, false)); li.appendChild(th);
       li.appendChild(mk('span', 'c', e.code || '（没编码）'));
       li.appendChild(mk('span', 'q' + (q < 0 ? ' neg' : ''), q + ' 件'));
-      { const tr = transitOf(it.id); li.appendChild(mk('span', 's', `本店 ${lq['本店']} · 花店 ${lq['花店']} · 16街 ${lq['16街']}` + (tr ? ` · 在途 ${tr}` : '') + ` · ${priceText(e.price)}` + (it.up && !it.asset ? ' · 没图片' : ''))); }
+      { const tr = transitOf(it.id); li.appendChild(mk('span', 's', `本店 ${lq['本店']} · 花店 ${lq['花店']} · 16街 ${lq['16街']}` + (tr ? ` · 叫货 ${tr}` : '') + ` · ${priceText(e.price)}` + (it.up && !it.asset ? ' · 没图片' : ''))); }
       li.addEventListener('click', () => { location.hash = it.id; });
       ol.appendChild(li);
     }
@@ -5097,7 +5097,7 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
   $('idate').addEventListener('input', () => { idateTouched = true; });
   $('iok').addEventListener('click', submitRcv);
 
-  // ---- 在途：叫了货还没到 ----
+  // ---- 叫货：叫了货还没到 ----
   function transitOf(id) { let n = 0; for (const p0 of PO.values()) if (p0.status === 'open') for (const l of p0.lines || []) if (l.item === id) n += l.q || 0; return n; }
   function pstat(t, err) { $('pstat').textContent = t || ''; $('pstat').classList.toggle('err', !!err); }
   function savePD() { try { localStorage.setItem('po_draft', JSON.stringify(PD)); } catch (e) {} }

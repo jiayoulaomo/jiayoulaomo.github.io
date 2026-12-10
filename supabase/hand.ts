@@ -35,12 +35,13 @@ Read EVERY line that is not crossed out. A line can be:
 - "qty x price = subtotal"
 - "2x12x60" meaning 2 dozen (24 pieces) at 60 each
 - an item code (letters and digits like YS44 or LZJ-31-012) next to the numbers
+- an item code followed only by a quantity (e.g. "YS44 20", "YS44 x20", "J603R-1  12件"): set code and qty, leave price null
 - just one amount (a line already totalled, e.g. 450)
 A number written below a horizontal line, or with $, is usually the grand total of the note.
 Quantities are usually round numbers (10, 12, 20, 24, 30, 50...). Handwritten 7 and 9 often have long tails; 1 may look like a bar.
 Reply ONLY with JSON:
 {"lines":[{"text":"the line exactly as written","code":"item code or empty","qty":number|null,"price":number|null,"sub":number|null,"amount":number|null,"sure":true|false}],"total":number|null}
-- For a single-amount line set amount and leave qty/price null.
+- For a line that is only one amount (no code, no x) set amount and leave qty/price null.
 - sub is the subtotal only if it is written on the note, else null.
 - sure=false if any digit on that line is hard to read.
 List lines in reading order (left column top to bottom, then right column).`;
