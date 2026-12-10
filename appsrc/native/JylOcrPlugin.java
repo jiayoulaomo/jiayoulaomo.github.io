@@ -78,8 +78,14 @@ public class JylOcrPlugin extends Plugin {
   public void info(PluginCall call) {
     JSObject o = new JSObject();
     o.put("ok", true);
-    o.put("version", BuildConfig.VERSION_NAME);
-    o.put("code", BuildConfig.VERSION_CODE);
+    try {
+      android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+      o.put("version", pi.versionName);
+      o.put("code", (int) (android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode));
+    } catch (Exception e) {
+      o.put("version", "");
+      o.put("code", 0);
+    }
     call.resolve(o);
   }
 }
