@@ -5850,27 +5850,34 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     }
   }
   async function readCodes(img, signal) {
-    // 先问 Google 模型（同一次对准只问一次；倒过来、横过来再读用手机）
-    if (GEM.scanOk && !(signal && signal.aborted)) {
-      let d = null; try { d = await gemCall({ mode: 'code', img: await gemB64(img, 1024), ex: codeExamples() }, 12000); } catch (e) {}
-      const codes = d && !d.err && Array.isArray(d.codes) ? d.codes.map((c) => String(c).trim()).filter(Boolean).slice(0, 4) : [];
-      if (codes.length) {
-        OCR_SEEN = codes.join(' ').slice(0, 48); OCR_CODE = ''; OCR_NEAR = [];
-        const ok = codes.filter((c) => codeResolve([c]).it || scExact(c) || prefixItem(c)); if (ok.length) return ok;
-        OCR_CODE = codes.find((c) => /[A-Za-z]/.test(c) && /\d/.test(c)) || codes[0]; OCR_NEAR = codeResolve([OCR_CODE]).cands.slice(0, 12);
+    // 手机和 Google 一起读：手机先在图库里对上就直接用（快）；手机没对上，再等 Google 的结果
+    const gP = GEM.scanOk && !(signal && signal.aborted) && gemApi() && !gemCool() ? (async () => {
+      let d = null; try { d = await gemCall({ mode: 'code', img: await gemB64(img, 1024), ex: codeExamples() }, 9000); } catch (e) {}
+      return d && !d.err && Array.isArray(d.codes) ? d.codes.map((c) => String(c).trim()).filter(Boolean).slice(0, 4) : [];
+    })() : null;
+    if (sample && sample.local && window.__ppWords) {
+      let L = null;
+      try {
+        const ws = await window.__ppWords(img, signal, true);
+        L = { seen: ws.map((w) => String(w.text || '').trim()).filter(Boolean).slice(0, 8).join(' ').slice(0, 48), code: '', near: [], codes: [] };
+        const hit = catMatch(ws);
+        if (hit.length) L.codes = hit;
+        else {
+          const a = window.__ocrAnalyze ? window.__ocrAnalyze(ws) : { codes: [] };
+          L.codes = (a.codes || []).map(String).filter((c) => codeResolve([c]).it || scExact(c) || prefixItem(c)).slice(0, 4); // 刚上传还没确认的、条码开头是款号的也算
+          // 读到了像编码的字、但图库里没有一模一样的：记下来，再找找像的款（只给人看，不自动加）
+          if (!L.codes.length) { const cc = (a.codes || []).map(String).filter((c) => /[A-Za-z]/.test(c) && (c.match(/\d/g) || []).length >= 2 && norm(c).length >= 5); L.code = cc[0] || ''; if (L.code) L.near = codeResolve([L.code]).cands.slice(0, 12); } // 太短的（像把“STYLE”认成 TLL1）不算
+        }
+      } catch (e) { if (!gP) throw e; }
+      if (L && L.codes.length) { OCR_SEEN = L.seen; OCR_CODE = ''; OCR_NEAR = []; return L.codes; }
+      const G = gP ? await gP : [];
+      if (G.length) {
+        OCR_SEEN = G.join(' ').slice(0, 48); OCR_CODE = ''; OCR_NEAR = [];
+        const ok = G.filter((c) => codeResolve([c]).it || scExact(c) || prefixItem(c)); if (ok.length) return ok;
+        OCR_CODE = G.find((c) => /[A-Za-z]/.test(c) && /\d/.test(c)) || G[0]; OCR_NEAR = codeResolve([OCR_CODE]).cands.slice(0, 12);
         return [];
       }
-    }
-    if (sample && sample.local && window.__ppWords) {
-      const ws = await window.__ppWords(img, signal, true);
-      OCR_SEEN = ws.map((w) => String(w.text || '').trim()).filter(Boolean).slice(0, 8).join(' ').slice(0, 48);
-      OCR_CODE = ''; OCR_NEAR = [];
-      const hit = catMatch(ws); if (hit.length) return hit;
-      const a = window.__ocrAnalyze ? window.__ocrAnalyze(ws) : { codes: [] };
-      const ok = (a.codes || []).map(String).filter((c) => codeResolve([c]).it || scExact(c) || prefixItem(c)).slice(0, 4); if (ok.length) return ok; // 刚上传还没确认的、条码开头是款号的也算
-      // 读到了像编码的字、但图库里没有一模一样的：记下来，再找找像的款（只给人看，不自动加）
-      const cc = (a.codes || []).map(String).filter((c) => /[A-Za-z]/.test(c) && (c.match(/\d/g) || []).length >= 2 && norm(c).length >= 5); // 太短的（像把“STYLE”认成 TLL1）不算
-      OCR_CODE = cc[0] || ''; if (OCR_CODE) OCR_NEAR = codeResolve([OCR_CODE]).cands.slice(0, 12);
+      OCR_SEEN = L ? L.seen : ''; OCR_CODE = L ? L.code : ''; OCR_NEAR = L ? L.near : [];
       return [];
     }
     const r = await sample.json(`这是在服装店里拍的照片：可能是吊牌、标签、包装袋、海报，或衣服本身。
