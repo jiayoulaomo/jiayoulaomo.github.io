@@ -1,0 +1,13 @@
+{
+  "name": "jiayoulaomo-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "家有老墨 安卓 App：打开的就是 jiayoulaomo.github.io，扫描用手机自带的 Google ML Kit 认字",
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

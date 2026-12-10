@@ -1,0 +1,14 @@
+{
+  "appId": "mx.jiayoulaomo.app",
+  "appName": "家有老墨",
+  "webDir": "www",
+  "server": {
+    "url": "https://jiayoulaomo.github.io/",
+    "androidScheme": "https",
+    "allowNavigation": ["jiayoulaomo.github.io", "*.supabase.co"]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
