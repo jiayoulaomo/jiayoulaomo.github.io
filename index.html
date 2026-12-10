@@ -854,6 +854,16 @@ body.scwon .sheet-bar{top:0}
 @keyframes aiml{from{top:12%}to{top:86%}}
 .scbox.ready,#scw .scwaim.ready{--ac:#3ddc84}
 .scbox.snap{background:rgba(255,255,255,.45)}
+/* 手写单相机：网页里直接拍，左下角能去相册选 */
+#hcam{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
+#hcamv{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+#hcmsg{position:absolute;left:0;right:0;top:calc(16px + env(safe-area-inset-top,0px));text-align:center;color:#fff;font-size:15px;text-shadow:0 1px 3px #000;padding:0 16px}
+#hcam .hcbar{display:flex;align-items:center;justify-content:space-between;padding:18px 28px calc(22px + env(safe-area-inset-bottom,0px));background:#000}
+#hcalb,#hcx{width:64px;height:64px;border-radius:14px;border:0;background:#222;color:#fff;font:600 13px var(--font-body);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+#hcalb{font-size:24px}#hcalb span{font-size:12px}
+#hcx{border-radius:50%;font-size:14px}
+#hcshot{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:#f3f3f3;cursor:pointer;box-shadow:0 0 0 3px #000 inset}
+#hcshot:active{background:#bbb}
 .scbox.ready::after,#scw .scwaim.ready::after{animation:none;top:50%}
 .scbox.busy,#scw .scwaim.busy{--ac:#ffd54a}
 @media (prefers-reduced-motion: no-preference){.scbox.busy,#scw .scwaim.busy{animation:aimp .7s ease-in-out infinite alternate}}
@@ -1012,7 +1022,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       <div id="pform" class="acc-sec" hidden>
         <div class="search"><input id="pq" type="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="pqclear" type="button">清空</button></div>
         <div class="grid mini" id="pres"></div>
-        <div class="ofrow"><button class="btn" id="phand" type="button">📝 手写单</button><input id="phandin" type="file" accept="image/*" capture="environment" hidden><button class="btn" id="pfree" type="button">＋ 图库里没有的衣服</button></div>
+        <div class="ofrow"><button class="btn" id="phand" type="button">📝 手写单</button><input id="phandin" type="file" accept="image/*" hidden><button class="btn" id="pfree" type="button">＋ 图库里没有的衣服</button></div>
         <section class="box"><h2>叫了哪些货</h2><ol class="olines" id="plines"></ol><div class="ototal"><span id="pcount"></span></div></section>
         <div class="box">
           <div class="field"><label for="ponote">供应商 / 备注</label><input id="ponote" type="text" autocomplete="off"></div>
@@ -1026,7 +1036,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <div id="wh-in" hidden>
       <div class="search"><input id="iq" type="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="iqclear" type="button">清空</button></div>
       <div class="grid mini" id="ires"></div>
-      <div class="ofrow"><button class="btn" id="ihand" type="button">📝 手写单</button><input id="ihandin" type="file" accept="image/*" capture="environment" hidden><button class="btn" id="ifree" type="button">＋ 图库里没有的衣服</button></div>
+      <div class="ofrow"><button class="btn" id="ihand" type="button">📝 手写单</button><input id="ihandin" type="file" accept="image/*" hidden><button class="btn" id="ifree" type="button">＋ 图库里没有的衣服</button></div>
       <section class="box"><h2>这次到的货</h2><ol class="olines" id="ilines"></ol><div class="ototal"><span id="icount"></span><b id="itotal"></b></div></section>
       <div class="box">
         <div class="field"><label for="idate">到货时间</label><input id="idate" type="datetime-local"></div>
@@ -1250,6 +1260,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 </div>
 <div id="gunt" role="status" hidden></div>
 <div id="scw" hidden><button id="scwx" type="button" aria-label="关闭">✕</button><div class="scwcam" style="position:relative"><video id="scwv" autoplay playsinline muted></video><div class="scwaim"></div></div><div class="scwfoot"><div id="scwst" role="status"></div><div class="scwb"><button id="scwread" class="pri" type="button" hidden>读一下</button><button id="scwshot" class="pri" type="button" hidden>拍一张</button></div></div><div class="scwb2"><button id="scwallow" type="button" hidden style="flex:1 1 100%;height:34px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 13px var(--font-body)">允许 Claude 识图</button></div><div class="scwb2" id="scwb2"></div><input id="scwfile" type="file" accept="image/*" capture="environment" hidden></div>
+<div id="hcam" hidden><video id="hcamv" autoplay playsinline muted></video><div id="hcmsg"></div><div class="hcbar"><button id="hcalb" type="button">🖼<span>相册</span></button><button id="hcshot" type="button" aria-label="拍照"></button><button id="hcx" type="button">取消</button></div></div>
 <div id="scan" hidden><button id="scx" type="button">✕ 退出</button><video id="scv" autoplay playsinline muted hidden></video><div id="scerr" hidden></div><div class="scbox" hidden></div><div id="scprev" hidden><div class="scpv"><div class="scpvimg"></div><div class="scpvinfo"><b class="c"></b><span class="p"></span></div><div class="scpvbtns"><button class="btn" id="scpvx" type="button">关</button><button class="btn primary" id="scpvadd" type="button">进单</button></div></div></div><div class="scbar"><div id="scstat" role="status"></div><div id="sccands" hidden></div><div class="scbtns"><button class="btn primary" id="scread" type="button" hidden>读编码</button><label class="scau" hidden><input type="checkbox" id="scauto">自动读</label><button class="btn primary" id="scphoto" type="button" style="flex:1;min-height:56px;font-size:18px">拍一张</button><button class="btn" id="scallow" type="button" hidden>允许 Claude</button><button class="btn" id="scdone" type="button">完成</button></div></div><input id="scfile" type="file" accept="image/*" capture="environment" hidden></div>
 <div class="finder" id="ord" hidden>
   <div class="sheet-bar"><button class="btn" id="oback" type="button">返回</button><span class="t">开单</span><button class="btn" id="ohbtn" type="button" hidden>已开的单</button></div>
@@ -1258,7 +1269,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <div class="search"><input id="oq" type="search" inputmode="numeric" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="okb" class="kbsw noi18n" type="button" aria-label="换成字母键盘">ABC</button><button id="oqclear" type="button">清空</button></div>
     <div class="grid mini" id="ores"></div>
     <details id="ohandv" hidden><summary>📄 对照手写单原图</summary><img id="ohandimg" alt="手写单"></details>
-    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" capture="environment" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
+    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
     <section class="box"><div class="oshr"><h2 id="olines-h">这一单</h2><button class="btn" id="oshare" type="button" hidden>🔗 共享给别人清点</button></div><p class="hint oshh" id="oshh" hidden></p><ol class="olines" id="olines"></ol><div class="ototal"><span id="ocount"></span><b id="ototal"></b></div></section>
     <div class="box">
       <div class="field"><label for="onote">备注</label><input id="onote" type="text" autocomplete="off"></div>
@@ -5154,7 +5165,11 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const shBody = (D) => { const o = Object.assign({}, D); delete o.shUpd; delete o.shBy; delete o.shared; delete o.pend; return JSON.stringify(o); };
   function shPush() {
     clearTimeout(shT); shT = setTimeout(() => {
-      if (!db || !canOH()) return;
+      if (!db) return;
+      if (!canOH()) { try { livePush(); } catch (e) {} return; }
+      // 开单中的单（有衣服了）自动放进“全部单子”（开单大厅），大家实时看到是谁在开、开了什么；点过“停止共享”的不放
+      let auto = false; for (const D of DR.list) if (!D.shared && !D.noShare && !D.pend && D.lines.length) { D.shared = true; D.shBy = ME || ''; auto = true; }
+      if (auto) { try { localStorage.setItem('ord_drafts', JSON.stringify(DR)); } catch (e) {} try { if (!$('ord').hidden) { shUI(); renderTabs(); } } catch (e) {} }
       for (const D of DR.list) { if (!D.shared) continue; const body = shBody(D); if (SHC.get(D.id) === body) continue; SHC.set(D.id, body); D.shUpd = new Date().toISOString();
         db.collection('oshare').doc(D.id).set({ d: body, by: D.shBy || ME || '', ed: ME || '', upd: D.shUpd, pend: D.pend ? 1 : 0 }).catch(() => {}); }
     }, 350);
@@ -5162,10 +5177,24 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function shDel(D) { if (!D || !D.shared || !db) return; SHC.delete(D.id); try { db.collection('oshare').doc(D.id).delete().catch(() => {}); } catch (e) {} }
   // 员工（参与者）读不到共享区，只能写进自己的格子 opend/自己/e；老板、编辑者这边看到就搬进共享区，变成“待确认”
   let pendReady = false, pendSub = false; const pendSubs = new Set(), pendBusy = new Set();
+  // 员工开单中的单：也写进自己的格子（标 live），老板、编辑者在开单大厅实时看到；提交时改成待确认
+  const LIVE = new Map(), LIVEO = new Map(); // LIVE：我推上去的 id → 内容；LIVEO：别人（员工）开单中的单
+  async function livePush() {
+    if (!db || canOH() || !ME || ME === 'noid' || !canWrite) return;
+    const now = new Set();
+    for (const D of DR.list) { if (!D.lines.length || D.pend) continue; now.add(D.id); const body = shBody(D); if (LIVE.get(D.id) === body) continue; LIVE.set(D.id, body);
+      try { if (!pendReady) { await db.collection('opend').doc(ME).set({ at: new Date().toISOString() }); pendReady = true; } await db.collection('opend/' + ME + '/e').doc(D.id).set({ d: body, upd: new Date().toISOString(), live: 1 }); } catch (e) { LIVE.delete(D.id); } }
+    for (const id of [...LIVE.keys()]) if (!now.has(id)) { LIVE.delete(id); try { await db.collection('opend/' + ME + '/e').doc(id).delete(); } catch (e) {} }
+  }
   function watchPend() {
     if (pendSub || !db || !canOH()) return; pendSub = true;
     db.collection('opend').onSnapshot((snap) => { for (const d of snap.docs) { const uid = d.id; if (!d.exists || pendSubs.has(uid)) continue; pendSubs.add(uid);
-      db.collection('opend/' + uid + '/e').onSnapshot((s2) => { for (const x of s2.docs) if (x.exists) pendMove(uid, x.id, x.data()); }, () => {}); } }, () => {});
+      db.collection('opend/' + uid + '/e').onSnapshot((s2) => {
+        const here = new Set();
+        for (const x of s2.docs) { if (!x.exists) continue; const v = x.data() || {}; if (v.live) { let o = null; try { o = JSON.parse(v.d || 'null'); } catch (e) {} if (o && Array.isArray(o.lines)) { here.add(x.id); LIVEO.set(x.id, { uid, v, o }); } } else pendMove(uid, x.id, v); }
+        for (const [id, x] of [...LIVEO]) if (x.uid === uid && !here.has(id)) LIVEO.delete(id);
+        olBtn(); if (!$('olp').hidden) renderOL();
+      }, () => {}); } }, () => {});
   }
   async function pendMove(uid, id, v) {
     if (pendBusy.has(id) || !/^d[a-z0-9]{4,30}$/.test(id)) return; pendBusy.add(id);
@@ -5199,7 +5228,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function olRows() {
     const rows = [], tm = (t) => { try { return t ? new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; } catch (e) { return ''; } };
     DR.list.forEach((d, i) => { if (!d.lines.length && d.id !== DR.cur && !d.shared) return; rows.push({ id: d.id, d, mine: true, pend: !!d.pend, sh: !!d.shared, by: d.shBy || ME || '', t: d.shUpd || '', lab: draftLabel(d, i), tm }); });
-    for (const [id, x] of SHD) if (!DR.list.find((d) => d.id === id)) rows.push({ id, d: x.o, mine: false, pend: !!x.v.pend, sh: true, by: x.v.by || '', t: x.v.upd || '', lab: x.o.name || '', tm });
+    for (const [id, x] of SHD) if (!DR.list.find((d) => d.id === id)) rows.push({ id, d: x.o, mine: false, pend: !!x.v.pend, sh: true, by: x.v.by || '', t: x.v.upd || '', lab: x.o.party || x.o.name || '', tm });
+    for (const [id, x] of LIVEO) if (!SHD.has(id)) rows.push({ id, d: x.o, mine: false, pend: false, sh: true, live: true, by: x.uid, t: x.v.upd || '', lab: x.o.party || '', tm });
     return rows.sort((a, b) => (b.pend - a.pend) || String(b.t).localeCompare(String(a.t)));
   }
   function olBtn() {
@@ -5213,11 +5243,11 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       const D = r.d, ls = Array.isArray(D.lines) ? D.lines : [], pcs = ls.reduce((t, l) => t + (Number(l.q) || 0), 0), ck = ls.filter((l) => l.chk).length;
       const c = mk('button', 'olc' + (r.id === DR.cur ? ' cur' : '')); c.type = 'button';
       const hd = mk('div', 'hd'), who = r.by && r.by !== ME ? whoOf({ who: r.by }) : '我';
-      hd.append(mk('span', '', `${who}${r.lab ? ' · ' + r.lab : ''}`), mk('span', 'st' + (r.pend ? ' pend' : r.sh ? ' sh' : ''), r.d && r.d.queued ? '⏳ 等联网发出' : r.pend ? '待确认' : r.sh ? '共享中' : '只在我手机上'));
+      hd.append(mk('span', '', `${who}${r.lab ? ' · ' + r.lab : ''}`), mk('span', 'st' + (r.pend ? ' pend' : r.sh ? ' sh' : ''), r.d && r.d.queued ? '⏳ 等联网发出' : r.pend ? '待确认' : r.live ? '员工开单中' : r.sh ? '开单中' : '只在我手机上'));
       c.append(hd, mk('div', 'm', `${ls.length} 款 · ${pcs} 件 · 已清点 ${ck}/${ls.length}` + (r.t ? ` · ${r.tm(r.t)}` : '')));
       const codes = ls.slice(0, 6).map((l) => { const it = l.item ? BYID.get(l.item) : null; return (it && E(it).code) || l.code || '新款'; }).join('、') + (ls.length > 6 ? ' …' : '');
       if (codes) c.appendChild(mk('div', 'm', codes));
-      c.addEventListener('click', () => olOpen(r.id)); box.appendChild(c);
+      if (r.live) { c.disabled = true; c.appendChild(mk('div', 'm', '还在开，提交后才能确认出库。')); } else c.addEventListener('click', () => olOpen(r.id)); box.appendChild(c);
     }
   }
   function olOpen(id) {
@@ -5719,7 +5749,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     ordBusy = true; $('ook').disabled = true;
     const oid = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tag = '开单 ' + oid.slice(-4).toUpperCase();
     if (!DIRECT) { // 员工（参与者）：交到“全部单子”里待确认，老板或编辑者核对后点确认出库
-      try { D.note = note; const rec = { d: shBody(D), upd: new Date().toISOString() };
+      try { D.note = note; LIVE.delete(D.id); const rec = { d: shBody(D), upd: new Date().toISOString() };
         if (ME && ME !== 'noid') { if (!pendReady) { await db.collection('opend').doc(ME).set({ at: rec.upd }); pendReady = true; } await db.collection('opend/' + ME + '/e').doc(D.id).set(rec); }
         else await inboxPut({ kind: 'po', id: 'o' + D.id.slice(1), po: { at: rec.upd, d, note, money, lines: ohLines(lines) } }); }
       catch (e) { ordBusy = false; $('ook').disabled = false; ostat('没提交成功，请检查网络后再点一次。', true); return; }
@@ -6249,7 +6279,26 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const sum = lines.reduce((t, l) => t + l.sub, 0), tot = num(d.total);
     return { lines, tot, sum, ok: !!tot && Math.abs(tot - sum) < 0.5, ai: true };
   }
-  $('ohand').addEventListener('click', () => $('ohandin').click());
+  // ---- 手写单相机：点“手写单”在网页里直接开相机拍；左下角“相册”去选已经拍好的照片 ----
+  const HC = { stream: null, input: null };
+  function hcClose() { if (HC.stream) HC.stream.getTracks().forEach((t) => t.stop()); HC.stream = null; $('hcamv').srcObject = null; $('hcam').hidden = true; }
+  function hcFeed(file) { const inp = HC.input; if (!inp) return; try { const dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files; inp.dispatchEvent(new Event('change')); } catch (e) {} }
+  async function openHandCam(id) {
+    HC.input = $(id); $('hcmsg').textContent = '正在打开相机…'; $('hcam').hidden = false;
+    try {
+      HC.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } }, audio: false });
+      camTune(HC.stream); $('hcamv').srcObject = HC.stream; await $('hcamv').play(); $('hcmsg').textContent = '把整张单子拍进来，拍清楚一点';
+    } catch (e) { hcClose(); const inp = HC.input; inp.setAttribute('capture', 'environment'); inp.click(); setTimeout(() => inp.removeAttribute('capture'), 1000); } // 网页开不了相机：用手机相机拍
+  }
+  $('hcshot').addEventListener('click', () => {
+    const v = $('hcamv'); if (!HC.stream || !v.videoWidth) return;
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+    try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+    c.toBlob((b) => { hcClose(); if (b) hcFeed(new File([b], 'hand.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+  });
+  $('hcalb').addEventListener('click', () => { const inp = HC.input; hcClose(); if (inp) inp.click(); });
+  $('hcx').addEventListener('click', hcClose);
+  $('ohand').addEventListener('click', () => openHandCam('ohandin'));
   $('ohandin').addEventListener('change', async (ev) => {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
     const hst = (t, err) => { $('ohst').textContent = t || ''; $('ohst').classList.toggle('err', !!err); };
@@ -6369,8 +6418,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   setInterval(flushQueue, 30000); setTimeout(flushQueue, 4000);
   $('oshare').addEventListener('click', () => {
     const D = curDraft(); if (!db || !canOH()) return;
-    if (D.shared) { if (Date.now() - ordArm > 5000) { ordArm = Date.now(); ostat('再点一次停止共享（别人手机上这一单会消失，你这里还留着）。'); return; } ordArm = 0; shDel(D); D.shared = false; delete D.shUpd; delete D.shBy; saveOrd(); shUI(); renderTabs(); ostat('停止共享了。'); return; }
-    D.shared = true; D.shBy = ME || ''; SHC.delete(D.id); saveOrd(); shUI(); renderTabs(); ostat('共享了。有“确认出库”权限的人在“全部单子”里能看到这一单，一起清点。');
+    if (D.shared) { if (Date.now() - ordArm > 5000) { ordArm = Date.now(); ostat('再点一次停止共享（别人手机上这一单会消失，你这里还留着）。'); return; } ordArm = 0; shDel(D); D.shared = false; D.noShare = true; delete D.shUpd; delete D.shBy; saveOrd(); shUI(); renderTabs(); ostat('停止共享了。'); return; }
+    delete D.noShare; D.shared = true; D.shBy = ME || ''; SHC.delete(D.id); saveOrd(); shUI(); renderTabs(); ostat('共享了。有“确认出库”权限的人在“全部单子”里能看到这一单，一起清点。');
   });
   $('oclear').addEventListener('click', () => {
     const D = curDraft();
@@ -6965,7 +7014,7 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
     say(`从手写单读到 ${L.length} 行：${hit} 行对上了图库` + (miss.length ? `，${miss.length} 行图库里没有（${miss.slice(0, 6).join('、')}），当新款加进来了` : '') + (nq ? `，${nq} 行没读到件数` : '') + '。请对照原图核对。', !!miss.length || !!nq);
     if (note) say(null, null, note); // 补充说明单独一段（翻译按段对）
   }
-  $('ihand').addEventListener('click', () => $('ihandin').click());
+  $('ihand').addEventListener('click', () => openHandCam('ihandin'));
   $('ihandin').addEventListener('change', async (ev) => {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
     await stockHand(f, (t, err, extra) => { if (extra) $('istat').appendChild(document.createTextNode(' ' + extra)); else istat(t, err); }, (it, code, q) => {
@@ -6974,7 +7023,7 @@ Reply with JSON only, for example: {"free":[[1,2],[2,2]]} where each pair is [co
     });
     saveRcv(); renderIres(); renderRcv(); try { updRcvTotals(); } catch (e) {}
   });
-  $('phand').addEventListener('click', () => $('phandin').click());
+  $('phand').addEventListener('click', () => openHandCam('phandin'));
   $('phandin').addEventListener('change', async (ev) => {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
     await stockHand(f, (t, err, extra) => { if (extra) $('pstat').appendChild(document.createTextNode(' ' + extra)); else pstat(t, err); }, (it, code, q) => {
