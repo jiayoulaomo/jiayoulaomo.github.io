@@ -894,6 +894,22 @@ body.scwon .sheet-bar{top:0}
 .scbar{padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:#111;display:grid;gap:10px;margin-top:auto;position:relative;z-index:2}
 #scx{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:3;height:40px;padding:0 16px;border:0;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font:600 15px var(--font-body)}
 #scstat{font-size:15px;min-height:22px}#scstat.err{color:#ff9d94}
+/* 开单扫描：至少留一半屏幕给相机；不要“拍一张”“完成”（上面有“退出”）；扫过的衣服默认收起，点“共 N 款”展开 */
+#scan #scv{min-height:50vh}
+#scan .scbar{max-height:50vh;overflow-y:auto;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));gap:8px}
+#scan .scbox{top:16%;height:22%}
+#scphoto,#scdone{display:none !important}
+#scan .scbtns:not(:has(#scallow:not([hidden]))){display:none}
+#sclist{padding:6px 10px}
+#sclist:not(.open) .sclrows{display:none}
+#sclist:not(.open) .sclft{border-top:0;padding-top:0}
+#sclist .scltot{cursor:pointer}
+#sclist .scltot::after{content:" ▾";color:#9aa3ad}
+#sclist.open .scltot::after{content:" ▴"}
+#scq{padding:8px;gap:6px}
+#scq .scqimg{width:40px;height:40px}
+#scq .scqbtns button,#scqok{min-height:44px}
+#scstat{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .scbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #sccands{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}#sccands .sctmpb{flex:none;height:64px;padding:0 14px;border:1px dashed #5a6066;border-radius:12px;background:none;color:#fff;font:600 14px var(--font-body);cursor:pointer;white-space:nowrap}.sccand{flex:none;display:flex;align-items:center;gap:6px;height:64px;padding:4px 6px 4px 4px;border:1px solid #3a3f44;border-radius:12px;background:#1d2125}.sccand .sccv{display:flex;align-items:center;gap:8px;height:100%;border:0;background:none;color:#fff;font:600 14px var(--font-body);cursor:pointer;padding:0 4px 0 0}.sccand .sccol{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px}.sccand .sccp{font:700 13px var(--font-body);color:#8ee0b8;line-height:1}.sccand .scca{flex:none;height:34px;padding:0 12px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:700 13px var(--font-body);cursor:pointer}
 #scprev{position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px}#scprev[hidden]{display:none}.scpv{width:100%;max-width:460px;max-height:100%;overflow:auto;background:#1d2125;color:#fff;border-radius:16px;padding:10px;display:grid;gap:10px}.scpvimg .ph{width:100%;border-radius:10px}.scpvinfo{display:flex;justify-content:space-between;align-items:baseline;font:700 18px var(--font-body);padding:0 4px}.scpvinfo .p{color:#8ee0b8}.scpvbtns{display:flex;gap:8px}.scpvbtns .btn{flex:1;min-height:48px}#sccands .scth{flex:none;width:46px;height:46px;aspect-ratio:auto;overflow:hidden;border-radius:8px;background:#333;position:relative}#sccands .scth img{width:100%;height:100%;object-fit:cover}#sccands .scth *:not(img){display:none}
@@ -6103,6 +6119,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     box.querySelector('.scltot').textContent = `共 ${D.lines.length} 款 · ${pcs} 件 · ${money(sum)}`;
     $('scundo').disabled = !SC.undo.length;
   }
+  $('sclist').querySelector('.scltot').addEventListener('click', () => $('sclist').classList.toggle('open'));
   function scQty(ln) {
     const p = $('scq'); if (!ln) { p.hidden = true; SC.qk = ''; return; }
     SC.qk = ln.k; const it = ln.item ? BYID.get(ln.item) : null, im = p.querySelector('.scqimg'); im.textContent = '';
