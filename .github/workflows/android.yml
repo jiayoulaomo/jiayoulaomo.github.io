@@ -32,6 +32,12 @@ jobs:
           set -o pipefail
           {
             test -n "$KS_PASS" || { echo "缺少 APK_KEY_PASS（GitHub 仓库设置 → Secrets → Actions 里加上）"; exit 1; }
+            # 第一次打包：用你设的密码（APK_KEY_PASS）生成签名钥匙，加密后存进仓库；以后每次都用同一把钥匙，App 才能覆盖更新
+            if [ ! -f release.p12.enc ]; then
+              keytool -genkeypair -keystore /tmp/new.p12 -storetype PKCS12 -alias jyl -keyalg RSA -keysize 2048 -validity 12000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Jiayou Laomo, O=Jiayou Laomo, C=MX"
+              openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/new.p12 -out release.p12.enc -pass env:KS_PASS
+              rm -f /tmp/new.p12
+            fi
             npm install --no-audit --no-fund
             npx cap add android
             python3 patch_android.py
@@ -47,7 +53,7 @@ jobs:
           rm -f app/build-log.txt
           git config user.name "jiayoulaomo-bot"
           git config user.email "jiayoulaomo-bot@users.noreply.github.com"
-          git add app/jiayoulaomo.apk app/version.json
+          git add app/jiayoulaomo.apk app/version.json appsrc/release.p12.enc
           git add -u app || true
           git commit -m "安卓 App 1.0.${{ github.run_number }}"
           for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
