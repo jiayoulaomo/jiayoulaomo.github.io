@@ -76,6 +76,8 @@
   // ---------- 登录 ----------
   // 用 Google 账号登录 / 注册（第一次用就是注册；名字用 Google 上的名字，以后可以改）
   function gBtn(say) {
+    // 安卓 App 里 Google 不让登录（它不允许在 App 内嵌网页里登录）：提示用邮箱；用 Google 注册的人点“忘记密码”设一个密码就能登录
+    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return el('div', 'msg', 'App 里不能用 Google 登录。以前用 Google 注册的，点上面“忘记密码？”给自己设一个密码，就能用邮箱登录。');
     const b = btn('用 Google 账号登录', 'gbtn', async () => {
       b.disabled = true; say('正在打开 Google…');
       try { await A.api().signInGoogle(); }
