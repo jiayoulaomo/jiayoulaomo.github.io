@@ -863,7 +863,7 @@ body.scwon .sheet-bar{top:0}
 .scau{display:flex;gap:5px;align-items:center;font-size:14px}
 #scerr{position:absolute;left:0;right:0;top:0;bottom:130px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;font-size:17px;line-height:1.6}
 #scw{position:fixed;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:45;width:auto;max-width:560px;margin:0 auto;background:#15181b;color:#fff;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none}
-#scwv{display:block;width:100%;height:25vh;object-fit:cover;background:#000}
+#scwv{display:block;width:100%;height:25vh;object-fit:contain;background:#000}
 #scw .scwaim{left:9%;right:9%;top:37%;height:24%;border-radius:6px;background-size:26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px,26px 4px,4px 26px}
 #scw.shot #scwv,#scw.shot .scwaim{display:none}
 #scwx{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font:600 18px/1 var(--font-body);cursor:pointer;padding:0}
@@ -7173,7 +7173,8 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     try {
       SW.stream = await camOpen();
       const v = $('scwv'); v.srcObject = SW.stream; await v.play();
-      const fitH = () => { if (v.videoWidth) v.style.height = Math.round(Math.min(innerHeight * 0.25, v.clientWidth * v.videoHeight / v.videoWidth)) + 'px'; swDock(); }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
+      // 画面只占屏幕 1/4 高，但整个镜头拍到的都显示出来（不裁，看得广）；对准框跟着画面的宽度走
+      const fitH = () => { if (v.videoWidth) { const H = Math.round(Math.min(innerHeight * 0.25, v.clientWidth * v.videoHeight / v.videoWidth)); v.style.height = H + 'px'; const cw = Math.min(v.clientWidth, H * v.videoWidth / v.videoHeight), ox = (v.clientWidth - cw) / 2, a = document.querySelector('#scw .scwaim'); if (a) { a.style.left = Math.round(ox + cw * 0.06) + 'px'; a.style.right = Math.round(ox + cw * 0.06) + 'px'; } } swDock(); }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
     } catch (e) {
       SW.stream = null; w.classList.add('shot'); $('scwshot').hidden = false; $('scwread').hidden = true;
       swStat('这里打不开实时摄像头（' + ((e && e.name) || '?') + '），\n点“拍一张”连着拍，拍完自动打开。'); return;
