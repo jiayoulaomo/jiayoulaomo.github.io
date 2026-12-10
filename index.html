@@ -5826,7 +5826,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     return out.slice(0, 4);
   }
   // ---- Google 模型（老板在 Supabase 后台接的 hand）：扫描、手写单都先用它；免费次数用完先用手机，过一会儿自动换回来 ----
-  const GEM = { until: Number(localStorage.getItem('gemUntil')) || 0, fails: Number(localStorage.getItem('gemFails')) || 0, off: false, scanOk: true };
+  const GEM = { until: Number(localStorage.getItem('gemUntil')) || 0, fails: Number(localStorage.getItem('gemFails')) || 0, off: false, scanOk: true, why: '' };
+  // 没用上 Google 的原因，说给人听
+  function gemWhy() { const w = String(GEM.why || ''); return ({ login: '没登录', member: '这个账号不在人员名单里', nokey: '后台没找到 GEMINI_API_KEY', net: '连不上后台', timeout: 'Google 太久没回', nomodel: 'Google 账号里没有能用的模型', models: '后台拿不到 Google 的模型列表（key 可能不对）', quota: '免费次数用完了', img: '图片太大', parse: 'Google 回的看不懂' })[w] || ('Google 那边出错：' + w); }
   function gemApi() { let api = null; try { api = window.SBACC && SBACC.session && SBACC.api(); } catch (e) {} return api && api.fn ? api : null; }
   const gemCool = () => !!gemApi() && !GEM.off && Date.now() < GEM.until && GEM.fails > 0; // 次数用完、在等
   function gemSave() { try { localStorage.setItem('gemUntil', String(GEM.until)); localStorage.setItem('gemFails', String(GEM.fails)); } catch (e) {} }
@@ -5835,11 +5837,12 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const api = gemApi(); if (!api || GEM.off || Date.now() < GEM.until) return null;
     try {
       const d = await Promise.race([api.fn('hand', body), new Promise((_, rej) => setTimeout(() => rej({ status: -1 }), ms))]);
-      if (!d || !d.ok) return null;
+      if (!d || !d.ok) { GEM.why = (d && d.error) || 'parse'; return null; }
+      GEM.why = '';
       if (GEM.fails) { GEM.fails = 0; GEM.until = 0; gemSave(); try { gunToast('已经换回 Google 模型识别了。'); } catch (e) {} }
       return d;
     } catch (e) {
-      const st = e && e.status;
+      const st = e && e.status; GEM.why = st === -1 ? 'timeout' : (e && e.code) || (st ? 'http' + st : 'net');
       if (st === 429) { GEM.fails++; GEM.until = Date.now() + Math.min(3600e3, 60e3 * Math.pow(3, GEM.fails - 1)); gemSave(); if (GEM.fails === 1) try { gunToast('Google 模型的免费次数暂时用完了，先用手机识别；过一会儿会自动换回 Google。', true); } catch (er) {} return { err: 'quota' }; } // 1、3、9、27 分钟…最多 1 小时后再试
       if (st === 401 || st === 403 || st === 404 || st === 500) GEM.off = true; // 后台还没接好、没 key、不是店里的人：这次就不用了
       else if (st !== -1) GEM.until = Math.max(GEM.until, Date.now() + 120e3); // 连不上：两分钟后再试
@@ -6214,7 +6217,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     let R;
     let aiNote = '';
     if (gemApi() && !gemCool()) hst('正在用 Google 模型读手写单…'); const A = await handAI(f);
-    if (A && !A.err && A.lines.length) R = A; else if (A && A.err === 'quota') aiNote = 'Google 模型的免费次数暂时用完了，这次用手机自己读的，可能不太准。';
+    if (A && !A.err && A.lines.length) R = A; else if (A && A.err === 'quota') aiNote = 'Google 模型的免费次数暂时用完了，这次用手机自己读的，可能不太准。'; else if (gemApi() && GEM.why) aiNote = `这次没用上 Google 模型（${gemWhy()}），是手机自己读的，可能不太准。`;
     if (!R) { try { if (!window.__ppWords) throw new Error('no ocr'); R = await handRead(f, (s) => hst(s)); } catch (e) { hst('这台手机读不了手写单（识别程序没下载成功），请检查网络后再试。', true); return; } }
     const got = R.lines;
     if (!got.length) { hst('没认出“件数 x 单价 = 小计”。拍清楚一点、正一点再试；也可以对照原图手动加。', true); return; }

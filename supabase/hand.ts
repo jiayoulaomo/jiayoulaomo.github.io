@@ -2,7 +2,7 @@
 // 用 Google Gemini 读手写单（mode 不填）、读吊牌上的编码（mode: 'code'）。Gemini 的 key 存在 Supabase 的 Secrets 里（名字 GEMINI_API_KEY），网页上看不到。
 // 只有网站里登录了、在人员名单里的人能用。
 const KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+let CORS: Record<string, string> = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Max-Age': '86400' };
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'content-type': 'application/json' } });
 const G = 'https://generativelanguage.googleapis.com/v1beta/';
 
@@ -42,6 +42,8 @@ ${ex ? '这家店的编码大概是这种样子：' + ex + '。\n' : ''}不算�
 只回复 JSON：{"codes":["F2603"]}；看不到编码就回复 {"codes":[]}。`;
 
 Deno.serve(async (req) => {
+  // 网页带什么请求头都放行（新版 supabase-js 会多带几个）
+  const ask = req.headers.get('access-control-request-headers'); if (ask) CORS = { ...CORS, 'Access-Control-Allow-Headers': ask };
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return out({ error: 'method' }, 405);
   if (!KEY) return out({ error: 'nokey' }, 500);
@@ -60,10 +62,12 @@ Deno.serve(async (req) => {
   if (!img || img.length > 8_000_000) return out({ error: 'img' }, 400);
   const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: mode === 'code' ? CODE_PROMPT(ex) : PROMPT }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
   let last = 'none';
-  for (const mdl of await models()) {
+  let ms: string[] = []; try { ms = await models(); } catch (_e) { return out({ error: 'models' }, 502); }
+  if (!ms.length) return out({ error: 'nomodel' }, 502);
+  for (const mdl of ms) {
     const r = await fetch(G + 'models/' + mdl + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body });
     if (r.status === 429) { last = 'quota'; continue; } // 这个模型今天的免费次数用完了，换下一个
-    if (!r.ok) { last = 'http' + r.status; continue; }
+    if (!r.ok) { last = 'http' + r.status + ' ' + mdl; continue; }
     const j = await r.json();
     const t = ((j.candidates || [])[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('');
     try { const o = JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, '')); return out(mode === 'code' ? { ok: true, model: mdl, codes: Array.isArray(o.codes) ? o.codes : [] } : { ok: true, model: mdl, lines: o.lines || [], total: o.total ?? null }); }
