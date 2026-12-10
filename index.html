@@ -1505,6 +1505,11 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const AUD = new Map(), audSubs = new Map(), inboxSubs = new Map(), merging = new Set(); let inboxReady = false, inboxWatching = false, purgeArm = 0;
   let DR = { cur: '', list: [] }, RC = null, ordBusy = false, ordArm = 0, rcvBusy = false, rcvArm = 0, idateTouched = false, accEdId = '', accEd = null, accOpenId = '', PO = new Map(), PD = { lines: [], note: '' }, poFormOpen = false, poArm = '', poArmT = 0, poOpenId = '', recOpen = '', recArm = '', recArmT = 0, whTab = 'stock', whLoc = '全部';
   const newDraft = () => ({ id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: '', lines: [], note: '', how: '现金', party: '', part: '', partHow: '现金', amt: '', amtTouched: false, split: false, how2: '转账', amt2: '' });
+  // 单号：每台手机每天从 1 号开始往后排，开过的号不再用（像奶茶店的小票号）。只在我们系统里显示，小票上不印。
+  const takeNo = () => { const nd = localDate(new Date().toISOString()); let o = {}; try { o = JSON.parse(localStorage.getItem('ord_no') || '{}') || {}; } catch (e) {} const no = o.day === nd ? (Number(o.n) || 0) + 1 : 1; try { localStorage.setItem('ord_no', JSON.stringify({ day: nd, n: no })); } catch (e) {} return { no, nd }; };
+  const freshDraft = () => Object.assign(newDraft(), takeNo());
+  const noOf = (o) => { const n = Math.floor(Number(o && o.no) || 0); return n > 0 && n < 100000 ? { no: n, nd: /^\d{4}-\d{2}-\d{2}$/.test(String(o.nd || '')) ? o.nd : '' } : {}; };
+  const noLab = (o) => { if (!o || !o.no) return ''; const td = localDate(new Date().toISOString()), nd = String(o.nd || ''); return (nd && nd !== td ? `${+nd.slice(5, 7)}/${+nd.slice(8, 10)} ` : '') + o.no + '号'; };
   const newRcv = () => ({ lines: [], note: '', how: '现金', party: '', part: '', partHow: '现金', amt: '', amtTouched: false });
   const cleanLines = (ls) => (Array.isArray(ls) ? ls.filter((l) => l && typeof l === 'object').slice(0, 80) : []);
   try {
@@ -3316,7 +3321,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const s0 = v.entry;
     const lines = (Array.isArray(s0.lines) ? s0.lines : []).slice(0, 300).map((l) => ({ item: str(l.item, 80), code: str(l.code, 60), q: Math.max(0, Math.floor(Number(l.q) || 0)), price: typeof l.price === 'number' && l.price >= 0 ? l.price : null }));
     const amt = r2(Math.max(0, Number(s0.amt) || 0)), paid = r2(Math.max(0, Math.min(amt, Number(s0.paid) || 0)));
-    return withPays({ k: 'sale', d: s0.d, at: str(s0.at, 40) || new Date().toISOString(), amt, paid, how: str(s0.how, 10), party: str(s0.party, 40), code: str(s0.code, 120), q: Math.max(0, Math.floor(Number(s0.q) || 0)), n: str(s0.n, 80), lines, who: uid, ord: str(s0.ord, 30) }, s0.pays, paid);
+    return withPays({ k: 'sale', d: s0.d, at: str(s0.at, 40) || new Date().toISOString(), amt, paid, how: str(s0.how, 10), party: str(s0.party, 40), code: str(s0.code, 120), q: Math.max(0, Math.floor(Number(s0.q) || 0)), n: str(s0.n, 80), lines, who: uid, ord: str(s0.ord, 30), ...noOf(s0) }, s0.pays, paid);
   }
   const str = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n || 200);
   async function mergeOne(uid, xid, v, from) {
@@ -3332,7 +3337,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
         let amt = r2(Math.max(0, Number(s0.amt) || 0)), paid = r2(Math.max(0, Math.min(amt, Number(s0.paid) || 0))), how = str(s0.how, 10);
         if (!sale) { amt = r2(lines.reduce((t, l) => t + (typeof l.price === 'number' ? l.price * l.q : 0), 0)); paid = amt; how = '待定'; }
         const e = { k: s0.k, d: s0.d, at: str(s0.at, 40) || new Date().toISOString(), amt, paid, how, party: str(s0.party, 40), code: str(s0.code, 120), q: Math.max(0, Math.floor(Number(s0.q) || 0)), n: str(s0.n, 80), lines, who: uid };
-        if (sale) { e.ord = str(s0.ord, 30); withPays(e, s0.pays, paid); } else e.rcv = str(s0.rcv, 30);
+        if (sale) { e.ord = str(s0.ord, 30); Object.assign(e, noOf(s0)); withPays(e, s0.pays, paid); } else e.rcv = str(s0.rcv, 30);
         const er0 = db.collection('acct/' + e.d.slice(0, 7) + '/e').doc(v.id), ex = er0.get ? await er0.get() : null;
         if (!(ex && ex.exists) || (ex.data() || {}).est) await saveEntry(v.id, e);
       } else if (v && v.kind === 'po' && /^o[a-z0-9]{4,24}$/.test(String(v.id || '')) && v.po) {
@@ -4925,6 +4930,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       li.append(mk('span', '', `${(e.d || '').slice(5)}${e.at ? ' ' + hhmm(e.at) : ''} · ${KIND[e.k] || e.k}${e.cat ? ' · ' + e.cat : ''}`), mk('span', 'a ' + (sg > 0 ? 'pos' : 'neg'), (sg > 0 ? '+' : '−') + fmt$(e.amt)));
       const bits = [], credit = r2((Number(e.amt) || 0) - (Number(e.paid) || 0));
       if (Array.isArray(e.lines)) bits.push(`${e.k === 'buy' ? '入库' : '开单'} ${e.lines.length} 款 ${e.lines.reduce((t, l) => t + (l.q || 0), 0)} 件`);
+      if (e.k === 'sale' && e.no) bits.push(`${e.no}号`);
       else if (e.code) bits.push(e.code + (e.q ? ' × ' + e.q : ''));
       if (e.party) bits.push(e.party);
       if (e.k === 'buy' && Array.isArray(e.lines)) { const nc = e.lines.filter((l) => typeof l.price !== 'number').length; if (nc) bits.push(`进价待定 ${nc} 款`); if (e.how === '待定') bits.push('付款方式待定'); }
@@ -4968,7 +4974,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     } else row('方式', e.how || '—');
     if (e.party) row(e.k === 'sale' || e.k === 'recv' ? '客人' : '供应商', e.party);
     if (e.cat) row('类别', e.cat);
-    row('来源', e.ord ? '开单' : e.rcv ? '入库单' : e.mv ? (e.k === 'sale' ? '出库时记的' : '入库时记的') : '手动记的');
+    row('来源', e.ord ? '开单' + (e.no ? ` ${e.no}号` : '') : e.rcv ? '入库单' : e.mv ? (e.k === 'sale' ? '出库时记的' : '入库时记的') : '手动记的');
     if (e.n) row('备注', e.n);
     if (e.who) row('谁记的', whoOf({ who: e.who }));
     box.appendChild(dl);
@@ -5229,7 +5235,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function istat(t, err) { $('istat').textContent = t || ''; $('istat').classList.toggle('err', !!err); }
   function curDraft() {
     let d = DR.list.find((x) => x.id === DR.cur);
-    if (!d) { d = DR.list[0]; if (!d) { d = newDraft(); DR.list.push(d); } DR.cur = d.id; }
+    if (!d) { d = DR.list[0]; if (!d) { d = freshDraft(); DR.list.push(d); } DR.cur = d.id; }
     return d;
   }
   function saveOrd() { try { localStorage.setItem('ord_drafts', JSON.stringify(DR)); localStorage.removeItem('ord_cart'); } catch (e) {} ordBtn(); shPush(); }
@@ -5301,8 +5307,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function olRows() {
     const rows = [], tm = (t) => { try { return t ? new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; } catch (e) { return ''; } };
     DR.list.forEach((d, i) => { if (!d.lines.length && d.id !== DR.cur && !d.shared) return; rows.push({ id: d.id, d, mine: true, pend: !!d.pend, sh: !!d.shared, by: d.shBy || ME || '', t: d.shUpd || '', lab: draftLabel(d, i), tm }); });
-    for (const [id, x] of SHD) if (!DR.list.find((d) => d.id === id)) rows.push({ id, d: x.o, mine: false, pend: !!x.v.pend, sh: true, by: x.v.by || '', t: x.v.upd || '', lab: x.o.party || x.o.name || '', tm });
-    for (const [id, x] of LIVEO) if (!SHD.has(id)) rows.push({ id, d: x.o, mine: false, pend: false, sh: true, live: true, by: x.uid, t: x.v.upd || '', lab: x.o.party || '', tm });
+    for (const [id, x] of SHD) if (!DR.list.find((d) => d.id === id)) rows.push({ id, d: x.o, mine: false, pend: !!x.v.pend, sh: true, by: x.v.by || '', t: x.v.upd || '', lab: [noLab(x.o), x.o.party || x.o.name].filter(Boolean).join(' · '), tm });
+    for (const [id, x] of LIVEO) if (!SHD.has(id)) rows.push({ id, d: x.o, mine: false, pend: false, sh: true, live: true, by: x.uid, t: x.v.upd || '', lab: [noLab(x.o), x.o.party].filter(Boolean).join(' · '), tm });
     return rows.sort((a, b) => (b.pend - a.pend) || String(b.t).localeCompare(String(a.t)));
   }
   function olBtn() {
@@ -5338,7 +5344,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     h.hidden = !D.shared; h.textContent = D.pend ? `${whoOf({ who: D.shBy })} 开的单，等确认。核对、清点好后点“确认出库”就直接出库。已清点 ${c}/${n} 款。` : D.shared ? `${D.shBy && D.shBy !== ME ? whoOf({ who: D.shBy }) + ' 共享的单。' : '有“确认出库”权限的人在“全部单子”里能看到这一单。'}已清点 ${c}/${n} 款（收起一款后点右边的方框打勾）。谁确认出库都行。` : '';
   }
   function saveRcv() { try { localStorage.setItem('rcv_draft', JSON.stringify(RC)); } catch (e) {} }
-  const draftLabel = (d, i) => (d.party || `单 ${i + 1}`) + (d.lines.length ? ` · ${d.lines.length} 款` : '');
+  const draftLabel = (d, i) => [noLab(d) || `单 ${i + 1}`, d.party].filter(Boolean).join(' · ') + (d.lines.length ? ` · ${d.lines.length} 款` : '');
   function ordBtn() { const n = DR.list.filter((d) => d.lines.length).length, pn = ohPend(); $('ordbtn').textContent = (n ? `开单 · ${n}` : '开单') + (pn ? ` · ${pn}单待批` : ''); $('ordbtn').classList.toggle('over', n > 0); }
   function lineFor(lines, it) {
     let ln = lines.find((l) => l.item === it.id); const had = !!ln;
@@ -5562,8 +5568,14 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       box.appendChild(b);
     });
   }
-  $('onew').addEventListener('click', () => { const d = newDraft(); DR.list.push(d); DR.cur = d.id; ordArm = 0; saveOrd(); loadDraft(); ostat('新开了一单。'); });
+  $('onew').addEventListener('click', () => { const d = freshDraft(); DR.list.push(d); DR.cur = d.id; ordArm = 0; saveOrd(); loadDraft(); ostat('新开了一单。'); });
+  function numDrafts() {
+    const td = today(); let ch = false;
+    for (const d of DR.list) { if (d.pend || (d.shBy && d.shBy !== ME)) continue; if (!d.no || (!d.lines.length && d.nd !== td)) { Object.assign(d, takeNo()); ch = true; } }
+    if (ch) saveOrd();
+  }
   function loadDraft() {
+    try { numDrafts(); } catch (e) {}
     const D = curDraft(); try { shUI(); } catch (e) {}
     $('onote').value = D.note || '';
     if (db && canWrite) moneyBox('o', D, '赊账');
@@ -5711,7 +5723,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   function cleanPO(p, uid) {
     const lines = (Array.isArray(p.lines) ? p.lines : []).slice(0, 300).map((l) => ({ item: str(l.item, 80), code: str(l.code, 60), q: Math.max(0, Math.floor(Number(l.q) || 0)), price: typeof l.price === 'number' && l.price >= 0 ? l.price : null, asset: str(l.asset, 80), w: Number(l.w) || 0, h: Number(l.h) || 0, bulto: Math.max(0, Math.floor(Number(l.bulto) || 0)) }));
     const m = p.money && typeof p.money === 'object' ? p.money : null, amt = m ? r2(Math.max(0, Number(m.amt) || 0)) : 0, paid = m ? r2(Math.max(0, Math.min(amt, Number(m.paid) || 0))) : 0;
-    return withPays({ st: 'pending', at: str(p.at, 40) || new Date().toISOString(), d: isDay(p.d) ? p.d : today(), who: uid, note: str(p.note, 80), party: str(m ? m.party : '', 40), amt, paid, how: m ? str(m.how, 10) : '', hasMoney: !!m, lines }, m && m.pays, paid);
+    return withPays({ st: 'pending', at: str(p.at, 40) || new Date().toISOString(), d: isDay(p.d) ? p.d : today(), who: uid, note: str(p.note, 80), party: str(m ? m.party : '', 40), amt, paid, how: m ? str(m.how, 10) : '', hasMoney: !!m, lines, ...noOf(p) }, m && m.pays, paid);
   }
   async function ohPut(oid, rec) { try { await db.collection('ohist').doc(oid).set(rec); } catch (e) {} }
   function ohBtn() { const b = $('ohbtn'); if (b) { b.hidden = !canSeeOH(); const n = ohPend(); b.textContent = n ? `已开的单 · 待审批 ${n}` : '已开的单'; } ordBtn(); }
@@ -5746,7 +5758,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     try {
       if (done) { await dropBillMoves({ ord: P.id }); try { await delEntry('o-' + P.id, P.d); } catch (e) {} }
       await ohPut(P.id, Object.assign({}, P, { st: 'back', by: ME || '', at2: new Date().toISOString() }));
-      const d = newDraft();
+      const d = Object.assign(newDraft(), P.no ? noOf(P) : takeNo());
       d.lines = (P.lines || []).map((l) => ({ k: newLineKey(), item: l.item && BYID.get(l.item) ? l.item : '', code: l.code || '', price: typeof l.price === 'number' ? l.price : null, q: Number(l.q) || 0, asset: l.asset || '', w: l.w || 0, h: l.h || 0, bulto: l.bulto || 0 }));
       d.note = P.note || ''; d.party = P.party || '';
       if (P.hasMoney) {
@@ -5768,7 +5780,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     for (const x of arr) {
       const card = mk('div', 'ohc'), lines = Array.isArray(x.lines) ? x.lines : [], hd = mk('div', 'hd');
       let tm = ''; try { tm = new Date(x.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
-      hd.append(mk('span', '', `${tm} · ${whoOf({ who: x.who })}` + (x.party ? ` · ${x.party}` : '')), mk('span', 'st ' + x.st, ST[x.st] || x.st)); card.appendChild(hd);
+      hd.append(mk('span', '', `${tm} · ${whoOf({ who: x.who })}` + (x.no ? ` · ${x.no}号` : '') + (x.party ? ` · ${x.party}` : '')), mk('span', 'st ' + x.st, ST[x.st] || x.st)); card.appendChild(hd);
       let pcs = 0, sum = 0;
       for (const l of lines) {
         const it = l.item ? BYID.get(l.item) : null, q = Number(l.q) || 0, hasP = typeof l.price === 'number'; pcs += q; if (hasP) sum += l.price * q;
@@ -5824,7 +5836,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (!DIRECT) { // 员工（参与者）：交到“全部单子”里待确认，老板或编辑者核对后点确认出库
       try { D.note = note; LIVE.delete(D.id); const rec = { d: shBody(D), upd: new Date().toISOString() };
         if (ME && ME !== 'noid') { if (!pendReady) { await db.collection('opend').doc(ME).set({ at: rec.upd }); pendReady = true; } await db.collection('opend/' + ME + '/e').doc(D.id).set(rec); }
-        else await inboxPut({ kind: 'po', id: 'o' + D.id.slice(1), po: { at: rec.upd, d, note, money, lines: ohLines(lines) } }); }
+        else await inboxPut({ kind: 'po', id: 'o' + D.id.slice(1), po: { at: rec.upd, d, note, money, lines: ohLines(lines), ...noOf(D) } }); }
       catch (e) { ordBusy = false; $('ook').disabled = false; ostat('没提交成功，请检查网络后再点一次。', true); return; }
       DR.list = DR.list.filter((x) => x.id !== D.id); DR.cur = DR.list.length ? DR.list[0].id : ''; saveOrd(); ordBusy = false; $('ook').disabled = false; loadDraft();
       ostat(`已提交：${lines.length} 款、共 ${pcs} 件。等有“确认出库”权限的人确认后才出库。`); return;
@@ -5849,9 +5861,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     let acc = '';
     { const had = !!money; if (!money) money = { amt: 0, paid: 0, how: '待定', party: $('omoney').hidden ? '' : $('oparty').value.trim().slice(0, 40) }; // 每一单都进账本，跟仓库同步
       SLIP = slipOf({ d, at: new Date().toISOString(), amt: money.amt, paid: money.paid, how: money.how, party: money.party, lines: lines.map((l) => ({ item: l.item || '', code: l.code || '', q: l.q, price: typeof l.price === 'number' ? l.price : null })) }, oid);
-      ohPut(oid, Object.assign({ st: 'done', at: new Date().toISOString(), d, who: WHO, note, party: money.party || '', amt: money.amt, paid: money.paid, how: money.how, hasMoney: had, lines: ohLines(lines) }, money.pays ? { pays: money.pays } : {}));
+      ohPut(oid, Object.assign({ st: 'done', at: new Date().toISOString(), d, who: WHO, note, party: money.party || '', amt: money.amt, paid: money.paid, how: money.how, hasMoney: had, lines: ohLines(lines) }, noOf(D), money.pays ? { pays: money.pays } : {}));
       try {
-        await postEntry('o-' + oid, { k: 'sale', d, amt: money.amt, paid: money.paid, how: money.how, ...(money.pays ? { pays: money.pays } : {}), party: money.party, code: lines.map((l) => l.code).slice(0, 3).join('、') + (lines.length > 3 ? ' 等' : ''), q: pcs, ord: oid, n: note || D.name || '', lines: lines.map((l) => ({ item: l.item || '', code: l.code || '', q: l.q, price: typeof l.price === 'number' ? l.price : null })) });
+        await postEntry('o-' + oid, { ...noOf(D), k: 'sale', d, amt: money.amt, paid: money.paid, how: money.how, ...(money.pays ? { pays: money.pays } : {}), party: money.party, code: lines.map((l) => l.code).slice(0, 3).join('、') + (lines.length > 3 ? ' 等' : ''), q: pcs, ord: oid, n: note || D.name || '', lines: lines.map((l) => ({ item: l.item || '', code: l.code || '', q: l.q, price: typeof l.price === 'number' ? l.price : null })) });
         acc = had ? (IS_OWNER ? '，已记账' : '，收款记下了') : (IS_OWNER ? '，账本里记了 $0（收款待定）' : '');
       } catch (e) { acc = IS_OWNER ? '。但账没记上，请在“账本 → 记一笔”里补上' : '。但收款没传到老板那边，请告诉老板这一单收了多少'; }
     }

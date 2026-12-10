@@ -37,7 +37,7 @@
     FRAG = frags; FRAG_RE = keys.length ? new RegExp(keys.map(esc).join('|'), 'g') : null;
   }
   // 拼起来的句子：字典里没有整句时，剩下的量词和标点也换掉（2 款 → 2 modelos）
-  const UNITS = [[/(\d+)\s*张图/g, '$1 fotos'], [/(\d+)\s*款/g, '$1 modelos'], [/(\d+)\s*件/g, '$1 pzs'], [/(\d+)\s*行/g, '$1 líneas'], [/(\d+)\s*张/g, '$1 fotos'], [/(\d+)\s*单/g, '$1 notas'], [/(\d+)\s*条/g, '$1'], [/(\d+)\s*天/g, '$1 días'], [/(\d+)\s*个/g, '$1']];
+  const UNITS = [[/(\d+)\s*号/g, '#$1'], [/(\d+)\s*张图/g, '$1 fotos'], [/(\d+)\s*款/g, '$1 modelos'], [/(\d+)\s*件/g, '$1 pzs'], [/(\d+)\s*行/g, '$1 líneas'], [/(\d+)\s*张/g, '$1 fotos'], [/(\d+)\s*单/g, '$1 notas'], [/(\d+)\s*条/g, '$1'], [/(\d+)\s*天/g, '$1 días'], [/(\d+)\s*个/g, '$1']];
   const WORDS = [['、共', ', total'], ['，共', ', total'], ['共 ', 'total '], ['，收 ', ', cobro '], ['收 $', 'cobro $'], ['，付 ', ', pago '], ['合计', 'total'], ['其中', 'de eso']];
   const PUNCT = [['，', ', '], ['。', '. '], ['？', '? '], ['！', '! '], ['；', '; '], ['：', ': '], ['、', ', '], ['（', ' ('], ['）', ') '], ['“', '“'], ['”', '”']];
   function tidy(s) {
