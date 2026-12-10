@@ -1,0 +1,7 @@
+{
+  "_说明": "Google 模型的设置。改这里就行，不用改 Supabase 里的代码。models 留空 = 自动挑（Flash-Lite 优先）。think 可填 minimal / low / high，空字符串 = 不设。hand / code 留空 = 用代码里自带的提示词。",
+  "models": [],
+  "think": "low",
+  "hand": "",
+  "code": ""
+}

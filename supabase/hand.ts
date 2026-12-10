@@ -6,9 +6,17 @@ let CORS: Record<string, string> = { 'Access-Control-Allow-Origin': '*', 'Access
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'content-type': 'application/json' } });
 const G = 'https://generativelanguage.googleapis.com/v1beta/';
 
+// 设置放在网站上（hand-config.json），以后调提示词、换模型顺序，只改网站，不用再动这里的代码
+let RC: any = null, RCAt = 0;
+async function rc(): Promise<any> {
+  if (RC && Date.now() - RCAt < 300000) return RC;
+  try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 3000); const r = await fetch('https://jiayoulaomo.github.io/hand-config.json?t=' + Date.now(), { signal: ac.signal }); clearTimeout(t); if (r.ok) { RC = await r.json(); RCAt = Date.now(); } } catch (_e) {}
+  return RC || {};
+}
 // 自动挑能用的 Flash 模型（Lite 优先、新的优先，不写死名字，Google 换代也不用改）
 let MODELS: string[] | null = null;
 async function models(): Promise<string[]> {
+  const C = await rc(); if (Array.isArray(C.models) && C.models.length) return C.models.map(String); // 网站上指定了就照它的
   if (MODELS) return MODELS;
   const r = await fetch(G + 'models?pageSize=200', { headers: { 'x-goog-api-key': KEY } });
   const j = await r.json();
@@ -63,9 +71,10 @@ Deno.serve(async (req) => {
   let img = '', mode = '', ex = '';
   try { const b = await req.json(); img = String(b.img || ''); mode = String(b.mode || ''); ex = String(b.ex || '').slice(0, 300); } catch (_e) {}
   if (!img || img.length > 8_000_000) return out({ error: 'img' }, 400);
-  const contents = [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: mode === 'code' ? CODE_PROMPT(ex) : PROMPT }] }];
+  const C = await rc();
+  const contents = [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: mode === 'code' ? (C.code ? String(C.code).replace('{ex}', ex) : CODE_PROMPT(ex)) : (C.hand ? String(C.hand) : PROMPT) }] }];
   // 新的 Flash 默认会“想”很久：让它少想一点（读字用不着），不认这个设置的模型就不加
-  const cfg = (think: boolean) => JSON.stringify({ contents, generationConfig: Object.assign({ temperature: 0, responseMimeType: 'application/json' }, think ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) });
+  const cfg = (think: boolean) => JSON.stringify({ contents, generationConfig: Object.assign({ temperature: 0, responseMimeType: 'application/json' }, think && C.think !== '' ? { thinkingConfig: { thinkingLevel: C.think || 'low' } } : {}) });
   const t0 = Date.now(), budget = mode === 'code' ? 20000 : 50000; // 整个最多等这么久（网页那边等 60 秒）
   let last = 'none';
   let ms: string[] = []; try { ms = await models(); } catch (_e) { return out({ error: 'models' }, 502); }
