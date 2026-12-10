@@ -7378,7 +7378,8 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
       let done = false; const t = setTimeout(() => { done = true; rej({ name: 'Timeout' }); }, 15000);
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { clearTimeout(t); rej({ name: 'NoCameraAPI' }); return; }
       // 要 4:3（手机镜头本来的比例，画面最全），不要 16:9（会裁掉一圈，看起来像放大了）
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 }, aspectRatio: { ideal: 4 / 3 } }, audio: false })
+      // App 里的浏览器内核默认给的画面分辨率低，放大到屏幕上会糊：App 里要高一点
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: NATIVE ? 1920 : 1280 }, height: { ideal: NATIVE ? 1440 : 960 }, aspectRatio: { ideal: 4 / 3 } }, audio: false })
         .then((st) => { clearTimeout(t); if (done) { st.getTracks().forEach((x) => x.stop()); return; } camTune(st); res(st); }, (e) => { clearTimeout(t); if (!done) rej(e); });
     });
   }
