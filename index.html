@@ -5793,7 +5793,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     for (const k of keys) { const h = pool.filter((p) => p[1] === k); if (h.length === 1) return { it: h[0][0], code: k, cands: [] }; if (h.length > 1) return { it: null, cands: h.map((p) => p[0]) }; }
     for (const k of keys) { const f = cfold(k), h = pool.filter((p) => cfold(p[1]) === f); if (h.length === 1) return { it: h[0][0], code: k, cands: [] }; if (h.length > 1) return { it: null, cands: h.map((p) => p[0]) }; }
     const near = new Set(); for (const k of keys) if (k.length >= 4) { const f = cfold(k); for (const p of pool) if (lev1(cfold(p[1]), f)) near.add(p[0]); }
-    if (near.size === 1) return { it: [...near][0], code: keys[0], cands: [] };
+    // 差一个字也自动认：只限 6 个字以上的长编码；短编码（像 5381 和 5-81）差一个字就是另一款，只列出来让人点
+    if (near.size === 1 && keys.some((k) => k.length >= 6 && [...near].every((x) => codeKey(E(x).code).length >= 6))) return { it: [...near][0], code: keys[0], cands: [] };
     const part = new Set(near); for (const k of keys) if (k.length >= 4) for (const p of pool) if (p[1].includes(k) || (p[1].length >= 4 && k.includes(p[1]))) part.add(p[0]);
     return { it: null, cands: [...part].slice(0, 24) };
   }
