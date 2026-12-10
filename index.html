@@ -5765,7 +5765,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     for (const x of ITEMS) { const e = E(x); if (e.deleted || e.pending) continue; const k2 = norm(String(e.code).replace(/9999/g, '')); if (k2.length < 5 || !k.startsWith(k2) || !/\d/.test(k2)) continue; if (k2.length > best) { best = k2.length; hit = [x]; } else if (k2.length === best) hit.push(x); }
     return hit.length === 1 ? hit[0] : null;
   }
-  const scExact = (c) => { const k = norm(String(c).replace(/9999/g, '')); if (k.length < 3) return null; const all = ITEMS.filter((x) => { const e = E(x); return !e.deleted && norm(String(e.code).replace(/9999/g, '')) === k; }), ok = all.filter((x) => !E(x).pending); return ok.length === 1 ? ok[0] : !ok.length && all.length === 1 ? all[0] : null; }; // 已确认的先；都没确认、只有一张也算
+  const scExact = (c) => { const k = norm(String(c).replace(/9999/g, '')); if (k.length < 3) return null; const all = ITEMS.filter((x) => { const e = E(x); return !e.deleted && norm(String(e.code).replace(/9999/g, '')) === k; }), ok = all.filter((x) => !E(x).pending); return ok.length ? oneStyle(ok) : all.length === 1 ? all[0] : null; }; // 已确认的先；都没确认、只有一张也算
   async function scDiag(m) {
     const L = []; m.style.whiteSpace = 'pre-line';
     try { L.push('安全连接(https)：' + (window.isSecureContext ? '是' : '否')); } catch (e) {}
@@ -5786,12 +5786,22 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     return d + (la - i) + (lb - j) <= 1;
   }
   // 读到的编码 → 图库里的款：先完全一样，再忽略 O/0、I/1 这类认错，再允许错一个字；对不上就给候选
+  // 同一款不同批次：厂家会在编码后面加批次号/字母（J603R、J603R-1；LZJ-31-012、LZJ-31-012L）。
+  // 去掉后面这一截一样、价格也全一样的，当同一款，用最新上传的那张
+  function codeStem(c) { let t = String(c || '').toUpperCase().replace(/[#\s]+$/, ''); for (let i = 0; i < 2; i++) { const u = t.replace(/[-_ ]\d{1,2}$/, '').replace(/(\d)[A-Z]$/, '$1'); if (u === t || norm(u).length < 3 || !/\d/.test(u)) break; t = u; } return norm(t); }
+  function oneStyle(list) {
+    if (!list.length) return null; if (list.length === 1) return list[0];
+    const p = String(E(list[0]).price); if (p === '9999' || !list.every((x) => String(E(x).price) === p)) return null;
+    return list.slice().sort((a, b) => String(E(b).date || '').localeCompare(String(E(a).date || '')) || String(b.id).localeCompare(String(a.id)))[0];
+  }
   function codeResolve(codes) {
     const keys = [...new Set((codes || []).map(codeKey).filter((k) => k.length >= 3))];
     if (!keys.length) return { it: null, cands: [] };
     const pool = []; for (const x of ITEMS) { const e = E(x); if (e.deleted || e.pending) continue; const k = codeKey(e.code); if (k) pool.push([x, k]); }
-    for (const k of keys) { const h = pool.filter((p) => p[1] === k); if (h.length === 1) return { it: h[0][0], code: k, cands: [] }; if (h.length > 1) return { it: null, cands: h.map((p) => p[0]) }; }
-    for (const k of keys) { const f = cfold(k), h = pool.filter((p) => cfold(p[1]) === f); if (h.length === 1) return { it: h[0][0], code: k, cands: [] }; if (h.length > 1) return { it: null, cands: h.map((p) => p[0]) }; }
+    for (const k of keys) { const h = pool.filter((p) => p[1] === k); if (h.length === 1) return { it: h[0][0], code: k, cands: [] }; if (h.length > 1) { const o = oneStyle(h.map((p) => p[0])); return o ? { it: o, code: k, cands: [] } : { it: null, cands: h.map((p) => p[0]) }; } }
+    for (const k of keys) { const f = cfold(k), h = pool.filter((p) => cfold(p[1]) === f); if (h.length === 1) return { it: h[0][0], code: k, cands: [] }; if (h.length > 1) { const o = oneStyle(h.map((p) => p[0])); return o ? { it: o, code: k, cands: [] } : { it: null, cands: h.map((p) => p[0]) }; } }
+    // 只差后面的批次号：价格都一样就当同一款
+    for (const c of codes || []) { const st = codeStem(c); if (st.length < 3) continue; const h = []; for (const x of ITEMS) { const e = E(x); if (!e.deleted && !e.pending && e.code && codeStem(e.code) === st) h.push(x); } if (h.length) { const o = oneStyle(h); if (o) return { it: o, code: codeKey(c), cands: [] }; } }
     const near = new Set(); for (const k of keys) if (k.length >= 4) { const f = cfold(k); for (const p of pool) if (lev1(cfold(p[1]), f)) near.add(p[0]); }
     // 差一个字也自动认：只限 6 个字以上的长编码；短编码（像 5381 和 5-81）差一个字就是另一款，只列出来让人点
     if (near.size === 1 && keys.some((k) => k.length >= 6 && [...near].every((x) => codeKey(E(x).code).length >= 6))) return { it: [...near][0], code: keys[0], cands: [] };
