@@ -36,7 +36,14 @@
 #acctp .pm input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--brand,#0f6656)}
 #acctp .pm small{display:block;color:var(--muted,#666);font-size:13px}
 #acctp .hint{color:var(--muted,#666);font-size:14px;margin:0}
-#acctp .link{background:none;border:0;color:var(--brand,#0f6656);font:600 14px var(--font-body,system-ui);padding:4px 0;cursor:pointer;text-align:left}`;
+#acctp .link{background:none;border:0;color:var(--brand,#0f6656);font:600 14px var(--font-body,system-ui);padding:4px 0;cursor:pointer;text-align:left}
+#acctp{overflow-x:hidden}
+#acctp .in,#acctp .card,#acctp label.f{grid-template-columns:minmax(0,1fr)}
+#acctp input{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+#acctp .pm input,#acctp input[type=checkbox]{width:22px}
+#acctp .card>.btn,#acctp .row>.btn{white-space:normal;max-width:100%}
+#acctp .msg,#acctp .hint,#acctp b{overflow-wrap:anywhere}
+#acctp .bar b{min-width:0}`;
   const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const btn = (txt, cls, fn) => { const b = el('button', 'btn' + (cls ? ' ' + cls : ''), txt); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; };
   const field = (label, type, opts) => { const f = el('label', 'f', label), i = el('input'); i.type = type; Object.assign(i, opts || {}); f.appendChild(i); return [f, i]; };
@@ -48,6 +55,7 @@
     if (/expired|invalid.*(otp|token)|Token has expired/i.test(m)) return '验证码不对或过期了，点“重新发送”再试。';
     if (/rate|too many|seconds/i.test(m)) return '发得太频繁了，等一分钟再试。';
     if (/weak|at least/i.test(m)) return '密码太简单了，换一个长一点的。';
+    if (/error sending|smtp|sending.*email|email.*not authorized/i.test(m)) return '邮件没发出去：网站的发信设置出了问题（不是你输错了），请告诉老板。（' + m + '）';
     return '没成功：' + m;
   };
 
