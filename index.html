@@ -6142,6 +6142,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     const u = SC.undo.pop(); if (!u) return; const D = curDraft();
     if (!u.had) D.lines = D.lines.filter((l) => l.k !== u.k); else { const l = D.lines.find((x) => x.k === u.k); if (l) l.q = u.q; }
     saveOrd(); SC.n++; if (SC.qk === u.k) scQty(null); scList(); scStat(`撤销了 ${u.code}。`);
+    try { SCA.reset(); SC.last.delete(norm(u.code)); } catch (e) {} // 撤销后镜头还对着同一张吊牌：马上重新读，不用先移开
   });
   function scAdd(raw, force, tmp, item) {
     const code = item ? String(E(item).code) : String(raw).trim().slice(0, 60), key = norm(code); if (key.length < 3) return false;
