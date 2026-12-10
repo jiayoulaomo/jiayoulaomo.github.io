@@ -6,7 +6,7 @@ let CORS: Record<string, string> = { 'Access-Control-Allow-Origin': '*', 'Access
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'content-type': 'application/json' } });
 const G = 'https://generativelanguage.googleapis.com/v1beta/';
 
-// 自动挑能用的 Flash 模型（新的优先，不写死名字，Google 换代也不用改）
+// 自动挑能用的 Flash 模型（Lite 优先、新的优先，不写死名字，Google 换代也不用改）
 let MODELS: string[] | null = null;
 async function models(): Promise<string[]> {
   if (MODELS) return MODELS;
@@ -15,7 +15,8 @@ async function models(): Promise<string[]> {
   const ver = (n: string) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || '0');
   const bad = (n: string) => /image|tts|audio|live|embed|robotics|computer|native/i.test(n);
   const list = (j.models || []).filter((m: any) => (m.supportedGenerationMethods || []).includes('generateContent') && /flash/i.test(m.name) && !bad(m.name)).map((m: any) => String(m.name).replace(/^models\//, ''));
-  list.sort((a: string, b: string) => (+/lite/.test(a)) - (+/lite/.test(b)) || (+/preview|exp/.test(a)) - (+/preview|exp/.test(b)) || ver(b) - ver(a));
+  // Flash-Lite 先用（快、免费额度多），不行再换普通 Flash
+  list.sort((a: string, b: string) => (+!/lite/.test(a)) - (+!/lite/.test(b)) || (+/preview|exp/.test(a)) - (+/preview|exp/.test(b)) || ver(b) - ver(a));
   MODELS = list.slice(0, 5);
   return MODELS;
 }
