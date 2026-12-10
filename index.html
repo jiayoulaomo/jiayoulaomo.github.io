@@ -5910,7 +5910,16 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     }
   }
   async function readCodes(img, signal) {
-    // 手机和 Google 一起读：手机先在图库里对上就直接用（快）；手机没对上，再等 Google 的结果
+    // 第一步：快读（不跑“找字”模型，直接认框里的一两行字，零点几秒）；对上图库就直接用，不用再仔细读、也不用问 Google
+    if (sample && sample.local && window.__ppLine) {
+      try {
+        const rows = await window.__ppLine(img), ws = rows.flat();
+        const hit = catMatch(ws); // 只认整块字跟图库编码一模一样的（快读看漏了字就交给后面仔细读，不猜）
+        window.__lineDbg = (window.__lineDbg || []).concat([rows.map((r) => r.map((w) => w.text).join(' ')).join(' / ')]).slice(-12);
+        if (hit.length) { OCR_SEEN = ws.map((w) => w.text).join(' ').slice(0, 48); OCR_CODE = ''; OCR_NEAR = []; return hit; }
+      } catch (e) {}
+    }
+    // 第二步：快读没对上 → 手机仔细读（先找字再认）和 Google 一起读：手机先在图库里对上就直接用；手机没对上，再等 Google 的结果
     const gP = GEM.scanOk && !(signal && signal.aborted) && gemApi() && !gemCool() ? (async () => {
       let d = null; try { d = await gemCall({ mode: 'code', img: await gemB64(img, 1024), ex: codeExamples() }, 9000); } catch (e) {}
       return d && !d.err && Array.isArray(d.codes) ? d.codes.map((c) => String(c).trim()).filter(Boolean).slice(0, 4) : [];
@@ -6080,7 +6089,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     scLive(true); $('scauto').checked = !!sample && !aiOff; if (!sample || aiOff) $('scallow').hidden = sampleNo;
     clearInterval(SC.timer); clearInterval(SC.atimer);
     if ('BarcodeDetector' in window) { try { SC.det = SC.det || new BarcodeDetector(); SC.timer = setInterval(scTick, 300); } catch (e) {} }
-    SCA.reset(); ocrWarm(); SC.atimer = setInterval(scMotion, 250);
+    SCA.reset(); ocrWarm(); SC.atimer = setInterval(scMotion, 150);
     scStat(sample && !aiOff ? '对准编码，框变绿后停一下，就会自动读、自动加进单子。\n件数先是 0，扫完回单子里填。' : '对准条码会自动加；印的编码要先点“允许 Claude”。');
   }
   $('oscan2').addEventListener('click', scBurst); // 开单页里的扫描：扫到的直接加进这一单
@@ -7252,7 +7261,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
       swStat('这里打不开实时摄像头（' + ((e && e.name) || '?') + '），\n点“拍一张”连着拍，拍完自动打开。'); return;
     }
     if ('BarcodeDetector' in window) { try { SW.det = SW.det || new BarcodeDetector(); } catch (e) { SW.det = null; } }
-    SWA.reset(); ocrWarm(); clearInterval(SW.t); SW.t = setInterval(swTick, 250);
+    SWA.reset(); ocrWarm(); clearInterval(SW.t); SW.t = setInterval(swTick, 150);
     swStat(sample && !aiOff ? '对准衣服编码，框变绿后停一下\n就会自动打开那一款' : (SW.det ? '对准条码自动打开；\n印的编码要先允许 Claude' : '印的编码要先允许 Claude'), sample && !aiOff ? '' : 'err');
   }
   // 扫描窗固定在最上面；下面的页面让出它的高度

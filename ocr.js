@@ -181,6 +181,45 @@
     return readTess(img, opts);
   }
   window.__ppWords = ppWords;
+  // 快读：不跑最慢的“找字”模型，用简单的明暗变化找出框里的一两行字，每行直接认。窄框对准编码那一行时，比整套快好几倍
+  function quickLines(src) {
+    const W = 400, k = W / src.width, H = Math.max(8, Math.round(src.height * k)), c = cv(W, H), g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(src, 0, 0, W, H); const px = g.getImageData(0, 0, W, H).data, gr = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) gr[i] = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+    const E = new Uint8Array((W - 1) * H), e = new Float32Array(H); let em = 0;
+    for (let y = 0; y < H; y++) { let s = 0; for (let x = 0; x < W - 1; x++) { const v = Math.abs(gr[y * W + x + 1] - gr[y * W + x]) > 18 ? 1 : 0; E[y * (W - 1) + x] = v; s += v; } e[y] = s / (W - 1); if (e[y] > em) em = e[y]; }
+    const th = Math.max(0.02, em * 0.25), on = Array.from(e, (v) => v > th), runs = [];
+    for (let i = 0; i < H; i++) if (on[i]) { let j = i; while (j < H && (on[j] || (j + 1 < H && on[j + 1]))) j++; runs.push([i, j]); i = j; }
+    // 两行字挨得近、连成一段时：从中间最淡的那一行切开
+    const split = (a, b, d) => { const h = b - a; if (d > 2 || h < 8) return [[a, b]]; let mx = 0, mi = -1, mv = 1e9; for (let y = a; y < b; y++) mx = Math.max(mx, e[y]); for (let y = a + Math.ceil(h * 0.25); y < b - Math.ceil(h * 0.25); y++) if (e[y] < mv) { mv = e[y]; mi = y; } return mi > 0 && mv < mx * 0.45 ? split(a, mi, d + 1).concat(split(mi + 1, b, d + 1)) : [[a, b]]; };
+    runs.splice(0, runs.length, ...runs.flatMap(([a, b]) => split(a, b, 0)));
+    const out = [];
+    for (const [a, b] of runs) {
+      const h = b - a; if (h < Math.max(3, H * 0.08)) continue;
+      const cols = new Float32Array(W - 1); let cm = 0; for (let x = 0; x < W - 1; x++) { let s = 0; for (let y = a; y < b; y++) s += E[y * (W - 1) + x]; cols[x] = s / h; if (cols[x] > cm) cm = cols[x]; }
+      const ct = Math.max(0.06, cm * 0.15), segs = [];
+      for (let x = 0; x < W - 1; x++) if (cols[x] > ct) { const L = segs[segs.length - 1]; if (L && x - L[1] <= Math.max(4, h * 1.5)) L[1] = x; else segs.push([x, x]); }
+      if (!segs.length) continue;
+      let best = null, bs = -1; for (const sg of segs) { let s = 0; for (let x = sg[0]; x <= sg[1]; x++) s += cols[x]; if (s > bs) { bs = s; best = sg; } }
+      const pad = h * 0.35;
+      out.push({ b: [Math.max(0, (best[0] - h * 0.6) / k), Math.max(0, (a - pad) / k), Math.min(src.width, (best[1] + h * 0.6) / k), Math.min(src.height, (b + pad) / k)], s: bs });
+    }
+    return out.sort((p, q) => q.s - p.s).slice(0, 3).map((o) => o.b);
+  }
+  // img：图片 Blob 或 ImageBitmap。返回每一行认到的字（一行一组）
+  window.__ppLine = async (img) => {
+    const P = await pp(); const bm = img instanceof Blob ? await createImageBitmap(img) : img;
+    const k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), src = cv(Math.round(bm.width * k), Math.round(bm.height * k));
+    src.getContext('2d').drawImage(bm, 0, 0, src.width, src.height); if (img instanceof Blob) try { bm.close(); } catch (e) {}
+    const rows = [];
+    for (const b of quickLines(src)) {
+      const r = await ppRec(P, src, b); if (!r || !r.t.trim()) continue;
+      const t = r.t, L = Math.max(1, t.length), ws = [], w0 = b[2] - b[0], h = b[3] - b[1]; let pos = 0;
+      for (const part of t.split(/\s+/).filter(Boolean)) { const i = t.indexOf(part, pos); pos = i + part.length; ws.push({ text: part, conf: r.c * 100, h, x: b[0] + w0 * i / L, y: b[1], w: w0 * part.length / L }); }
+      rows.push(ws);
+    }
+    return rows;
+  };
   window.__ppBoxes = async (img, dmax) => { const P = await pp(); const bm = await createImageBitmap(img); const big = Math.max(bm.width, bm.height), k = big > 1600 ? 1600 / big : 1; const src = cv(Math.round(bm.width * k), Math.round(bm.height * k)); src.getContext('2d').drawImage(bm, 0, 0, src.width, src.height); try { bm.close(); } catch (e) {} return ppDet(P, src, dmax); };
   window.__ocrWarm = () => { if (!ppBad) pp().catch(() => {}); };
 
