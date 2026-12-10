@@ -46,7 +46,8 @@ h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .04em; white-
 #q { flex: 1; min-width: 0; font: 500 17px var(--font-code); padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
 #q:focus { outline: none; border-color: var(--accent); }
 /* 数字键盘 ↔ 字母键盘（有的输入法在数字键盘里切不回字母） */
-.kbsw { font: inherit; font-weight: 700; font-size: 13px; padding: 0; width: 46px; flex: none; border: 0; border-radius: 12px; background: var(--soft); color: var(--fg); cursor: pointer; }
+.kbsw, #qkb, #okb { font: inherit; font-weight: 700; font-size: 14px; padding: 0 !important; width: 54px; text-align: center; white-space: nowrap; flex: none; border: 0; border-radius: 12px; background: var(--soft); color: var(--fg); cursor: pointer; }
+#okb { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; } /* 开单页：跟旁边“清空”一个样子 */
 #qmode { font: inherit; font-weight: 700; padding: 0; width: 44px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap; }
 .ofrow { display: flex; gap: 8px; }
 .ofrow #ofree { flex: 1; min-width: 0; }
@@ -852,6 +853,7 @@ body.scwon .sheet-bar{top:0}
 @media (prefers-reduced-motion: no-preference){.scbox::after,#scw .scwaim::after{animation:aiml 2.2s ease-in-out infinite alternate}}
 @keyframes aiml{from{top:12%}to{top:86%}}
 .scbox.ready,#scw .scwaim.ready{--ac:#3ddc84}
+.scbox.snap{background:rgba(255,255,255,.45)}
 .scbox.ready::after,#scw .scwaim.ready::after{animation:none;top:50%}
 .scbox.busy,#scw .scwaim.busy{--ac:#ffd54a}
 @media (prefers-reduced-motion: no-preference){.scbox.busy,#scw .scwaim.busy{animation:aimp .7s ease-in-out infinite alternate}}
@@ -5968,7 +5970,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   async function scRead(src, auto) {
     if (!sample) { $('scallow').hidden = sampleNo; scStat(aiOff || sampleWhy || '要读印刷的编码，需要允许这个页面使用 Claude。', true); $('scauto').checked = false; return; }
-    if (SC.ai) return; SC.ai = true; if (!auto) scStat('正在读…');
+    if (SC.ai) return; SC.ai = true; if (!auto && !SC.shotRun) scStat('正在读编码…');
     try {
       let img = src; try { img = (await shrink(src)).blob; } catch (e) {}
       const cs = await readCodes(img);
@@ -6036,8 +6038,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // 本机识别：摄像头一开就先把识别模型加载好，第一次读不用等
   function ocrWarm() { try { if (sample && sample.local && window.__ocrWarm) window.__ocrWarm(); } catch (e) {} }
   // 扫描开单（只在开单页）：能开实时摄像头就一直开着，对准编码停一下自动读、自动加进单子；开不了才用“拍一张”
-  function scLive(on) { $('scv').hidden = !on; document.querySelector('#scan .scbox').hidden = !on; $('scread').hidden = !on; document.querySelector('#scan .scau').hidden = !on; }
-  const SCA = aimAuto({ video: () => $('scv'), box: () => document.querySelector('#scan .scbox'), on: () => !!SC.stream && !SC.ai && !SC.pv, can: () => $('scauto').checked && !!sample && !aiOff, read: (b) => scRead(b, true) });
+  function scLive(on) { $('scv').hidden = !on; document.querySelector('#scan .scbox').hidden = !on; $('scread').hidden = true; document.querySelector('#scan .scau').hidden = true; } // “读编码”“自动读”不要了：一直自动读
+  const SCA = aimAuto({ video: () => $('scv'), box: () => document.querySelector('#scan .scbox'), on: () => !!SC.stream && !SC.ai && !SC.pv, can: () => !!sample && !aiOff, read: (b) => scRead(b, true) });
   const scMotion = () => SCA.tick();
   async function scBurst() {
     $('scan').hidden = false; SC.last.clear(); SC.n = 0; SC.prev = SC.lastSig = null; SC.stable = 0; $('scerr').style.whiteSpace = 'pre-line'; $('scerr').hidden = true; scLive(false);
@@ -6322,7 +6324,20 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('scpvadd').addEventListener('click', () => { const x = SC.pv; scPrevClose(); if (x) { scAdd('', true, false, x); $('sccands').hidden = true; $('sccands').textContent = ''; } });
   $('scx').addEventListener('click', scClose);
   $('scread').addEventListener('click', async () => { if (SC.stream) scRead(await scFrame(), false); else scStat('摄像头没开，点“拍一张”。', true); });
-  $('scphoto').addEventListener('click', () => $('scfile').click());
+  // 拍一张：摄像头开着就直接拍当前画面（不跳到相机），可以连着点，拍的排队一张张读
+  SC.shots = []; SC.shotN = 0; SC.shotRun = false;
+  async function scShotRun() {
+    if (SC.shotRun) return; SC.shotRun = true;
+    while (SC.shots.length) { const b = SC.shots.shift(); while (SC.ai) await new Promise((r) => setTimeout(r, 100)); scStat(`正在读拍的第 ${SC.shotN - SC.shots.length} 张…` + (SC.shots.length ? `（还有 ${SC.shots.length} 张）` : '')); try { await scRead(b, false); } catch (e) {} }
+    SC.shotRun = false;
+  }
+  $('scphoto').addEventListener('click', async () => {
+    if (!SC.stream || $('scv').hidden) { $('scfile').click(); return; }
+    try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
+    const box = document.querySelector('#scan .scbox'); box.classList.add('snap'); setTimeout(() => box.classList.remove('snap'), 180);
+    try { SC.shots.push(await scFrame()); SC.shotN++; } catch (e) { return; }
+    scShotRun();
+  });
   $('scfile').addEventListener('change', async (ev) => {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return; let got = 0;
     if ('BarcodeDetector' in window) { try { for (const b of await new BarcodeDetector().detect(await createImageBitmap(f))) { if (scAdd(b.rawValue, true)) got++; } } catch (e) {} }
