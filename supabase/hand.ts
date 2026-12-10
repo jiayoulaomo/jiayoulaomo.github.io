@@ -1,5 +1,5 @@
 // 家有老墨 · 手写单识别（Supabase Edge Function，名字：hand）
-// 用 Google Gemini 读手写单。Gemini 的 key 存在 Supabase 的 Secrets 里（名字 GEMINI_API_KEY），网页上看不到。
+// 用 Google Gemini 读手写单（mode 不填）、读吊牌上的编码（mode: 'code'）。Gemini 的 key 存在 Supabase 的 Secrets 里（名字 GEMINI_API_KEY），网页上看不到。
 // 只有网站里登录了、在人员名单里的人能用。
 const KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -36,6 +36,11 @@ Reply ONLY with JSON:
 - sure=false if any digit on that line is hard to read.
 List lines in reading order (left column top to bottom, then right column).`;
 
+const CODE_PROMPT = (ex: string) => `这是在服装店里拍的照片：可能是吊牌、标签、包装袋、海报，或衣服本身，可能是倒着或横着拍的。
+找出照片上印的或手写的商品编码/款号（字母和数字组成的编号），原样抄写，最多 4 个，最清楚、最像款号的放第一个。
+${ex ? '这家店的编码大概是这种样子：' + ex + '。\n' : ''}不算：条形码下面那一长串纯数字、尺码（S/M/L/XL、数字尺码）、价格、件数、品牌名。
+只回复 JSON：{"codes":["F2603"]}；看不到编码就回复 {"codes":[]}。`;
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return out({ error: 'method' }, 405);
@@ -50,10 +55,10 @@ Deno.serve(async (req) => {
     const rows = m.ok ? await m.json() : [];
     if (!Array.isArray(rows) || !rows.length) return out({ error: 'member' }, 403);
   } catch (_e) { return out({ error: 'login' }, 401); }
-  let img = '';
-  try { img = String((await req.json()).img || ''); } catch (_e) {}
+  let img = '', mode = '', ex = '';
+  try { const b = await req.json(); img = String(b.img || ''); mode = String(b.mode || ''); ex = String(b.ex || '').slice(0, 300); } catch (_e) {}
   if (!img || img.length > 8_000_000) return out({ error: 'img' }, 400);
-  const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: PROMPT }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
+  const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: mode === 'code' ? CODE_PROMPT(ex) : PROMPT }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
   let last = 'none';
   for (const mdl of await models()) {
     const r = await fetch(G + 'models/' + mdl + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body });
@@ -61,7 +66,7 @@ Deno.serve(async (req) => {
     if (!r.ok) { last = 'http' + r.status; continue; }
     const j = await r.json();
     const t = ((j.candidates || [])[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('');
-    try { const o = JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, '')); return out({ ok: true, model: mdl, lines: o.lines || [], total: o.total ?? null }); }
+    try { const o = JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, '')); return out(mode === 'code' ? { ok: true, model: mdl, codes: Array.isArray(o.codes) ? o.codes : [] } : { ok: true, model: mdl, lines: o.lines || [], total: o.total ?? null }); }
     catch (_e) { last = 'parse'; continue; }
   }
   return out({ error: last }, last === 'quota' ? 429 : 502);

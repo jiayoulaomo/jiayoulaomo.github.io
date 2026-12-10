@@ -5824,7 +5824,39 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     if (!out.length) for (const t of list) { const k = codeKey(t); if (k.length < 5 || !/[A-Z]/.test(k) || !/\d/.test(k)) continue; const r = codeResolve([k]); if (r.it) take(r.it); }
     return out.slice(0, 4);
   }
+  // ---- Google 模型（老板在 Supabase 后台接的 hand）：扫描、手写单都先用它；免费次数用完先用手机，过一会儿自动换回来 ----
+  const GEM = { until: Number(localStorage.getItem('gemUntil')) || 0, fails: Number(localStorage.getItem('gemFails')) || 0, off: false, scanOk: true };
+  function gemApi() { let api = null; try { api = window.SBACC && SBACC.session && SBACC.api(); } catch (e) {} return api && api.fn ? api : null; }
+  const gemCool = () => !!gemApi() && !GEM.off && Date.now() < GEM.until && GEM.fails > 0; // 次数用完、在等
+  function gemSave() { try { localStorage.setItem('gemUntil', String(GEM.until)); localStorage.setItem('gemFails', String(GEM.fails)); } catch (e) {} }
+  async function gemB64(img, max) { const bm = await createImageBitmap(img), k = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k)); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); try { bm.close(); } catch (e) {} return c.toDataURL('image/jpeg', 0.85).split(',')[1]; }
+  async function gemCall(body, ms) {
+    const api = gemApi(); if (!api || GEM.off || Date.now() < GEM.until) return null;
+    try {
+      const d = await Promise.race([api.fn('hand', body), new Promise((_, rej) => setTimeout(() => rej({ status: -1 }), ms))]);
+      if (!d || !d.ok) return null;
+      if (GEM.fails) { GEM.fails = 0; GEM.until = 0; gemSave(); try { gunToast('已经换回 Google 模型识别了。'); } catch (e) {} }
+      return d;
+    } catch (e) {
+      const st = e && e.status;
+      if (st === 429) { GEM.fails++; GEM.until = Date.now() + Math.min(3600e3, 60e3 * Math.pow(3, GEM.fails - 1)); gemSave(); if (GEM.fails === 1) try { gunToast('Google 模型的免费次数暂时用完了，先用手机识别；过一会儿会自动换回 Google。', true); } catch (er) {} return { err: 'quota' }; } // 1、3、9、27 分钟…最多 1 小时后再试
+      if (st === 401 || st === 403 || st === 404 || st === 500) GEM.off = true; // 后台还没接好、没 key、不是店里的人：这次就不用了
+      else if (st !== -1) GEM.until = Math.max(GEM.until, Date.now() + 120e3); // 连不上：两分钟后再试
+      return null;
+    }
+  }
   async function readCodes(img, signal) {
+    // 先问 Google 模型（同一次对准只问一次；倒过来、横过来再读用手机）
+    if (GEM.scanOk && !(signal && signal.aborted)) {
+      let d = null; try { d = await gemCall({ mode: 'code', img: await gemB64(img, 1024), ex: codeExamples() }, 12000); } catch (e) {}
+      const codes = d && !d.err && Array.isArray(d.codes) ? d.codes.map((c) => String(c).trim()).filter(Boolean).slice(0, 4) : [];
+      if (codes.length) {
+        OCR_SEEN = codes.join(' ').slice(0, 48); OCR_CODE = ''; OCR_NEAR = [];
+        const ok = codes.filter((c) => codeResolve([c]).it || scExact(c) || prefixItem(c)); if (ok.length) return ok;
+        OCR_CODE = codes.find((c) => /[A-Za-z]/.test(c) && /\d/.test(c)) || codes[0]; OCR_NEAR = codeResolve([OCR_CODE]).cands.slice(0, 12);
+        return [];
+      }
+    }
     if (sample && sample.local && window.__ppWords) {
       const ws = await window.__ppWords(img, signal, true);
       OCR_SEEN = ws.map((w) => String(w.text || '').trim()).filter(Boolean).slice(0, 8).join(' ').slice(0, 48);
@@ -5953,7 +5985,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       A.busy = true; box.classList.add('busy');
       // 没读到就轮流换：正着读框里 → 倒过来 → 整个画面 → 横过来（左、右）→ 整个画面倒过来；吊牌倒着、横着拿也能读
       const [full, rot] = AIM_SEQ[A.fails % AIM_SEQ.length];
-      let hit = false; try { hit = await o.read(await aimFrame(v, full ? null : box, rot)); } catch (e) {}
+      let hit = false; GEM.scanOk = A.fails === 0; try { hit = await o.read(await aimFrame(v, full ? null : box, rot)); } catch (e) {} GEM.scanOk = true;
       A.busy = false; box.classList.remove('busy');
       if (hit) { A.lock = true; A.fails = 0; box.classList.remove('ready'); } else { A.fails++; A.next = Date.now() + (A.fails < AIM_SEQ.length ? 150 : A.fails < AIM_SEQ.length * 2 ? 400 : 2000); }
     };
@@ -6159,12 +6191,10 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   // 用 Google 模型读（老板在 Supabase 后台接好了才有）；读不了就返回 null，改用本机识别
   async function handAI(file) {
-    let api = null; try { api = window.SBACC && SBACC.session && SBACC.api(); } catch (e) {} if (!api || !api.fn) return null;
-    let b64 = '';
-    try { const bm = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); try { bm.close(); } catch (e) {}
-      b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1]; } catch (e) { return null; }
-    let d; try { d = await Promise.race([api.fn('hand', { img: b64 }), new Promise((_, rej) => setTimeout(() => rej({ status: 0 }), 40000))]); } catch (e) { return { err: e && e.status === 429 ? 'quota' : 'off' }; }
-    if (!d || !d.ok || !Array.isArray(d.lines)) return { err: 'off' };
+    if (gemCool()) return { err: 'quota' }; if (!gemApi()) return null;
+    let b64 = ''; try { b64 = await gemB64(file, 1600); } catch (e) { return null; }
+    const d = await gemCall({ img: b64 }, 40000);
+    if (d && d.err) return d; if (!d || !Array.isArray(d.lines)) return null;
     const num = (v) => { const n = Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : 0; }, lines = [];
     for (const l of d.lines) {
       const q = num(l.qty), p = num(l.price), am = num(l.amount), sub = num(l.sub), raw = [l.code || '', l.text || ''].join(' ');
@@ -6182,8 +6212,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     try { const u = URL.createObjectURL(f); $('ohandimg').src = u; $('ohandv').hidden = false; } catch (e) {}
     let R;
     let aiNote = '';
-    hst('正在用 Google 模型读手写单…'); const A = await handAI(f);
-    if (A && !A.err && A.lines.length) R = A; else if (A && A.err === 'quota') aiNote = '今天 Google 模型的免费次数用完了，这次用手机自己读的，可能不太准。';
+    if (gemApi() && !gemCool()) hst('正在用 Google 模型读手写单…'); const A = await handAI(f);
+    if (A && !A.err && A.lines.length) R = A; else if (A && A.err === 'quota') aiNote = 'Google 模型的免费次数暂时用完了，这次用手机自己读的，可能不太准。';
     if (!R) { try { if (!window.__ppWords) throw new Error('no ocr'); R = await handRead(f, (s) => hst(s)); } catch (e) { hst('这台手机读不了手写单（识别程序没下载成功），请检查网络后再试。', true); return; } }
     const got = R.lines;
     if (!got.length) { hst('没认出“件数 x 单价 = 小计”。拍清楚一点、正一点再试；也可以对照原图手动加。', true); return; }
