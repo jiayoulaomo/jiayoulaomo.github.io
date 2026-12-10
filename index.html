@@ -854,6 +854,29 @@ body.scwon .sheet-bar{top:0}
 @keyframes aiml{from{top:12%}to{top:86%}}
 .scbox.ready,#scw .scwaim.ready{--ac:#3ddc84}
 .scbox.snap{background:rgba(255,255,255,.45)}
+/* 扫描开单：扫中后直接填件数；下面一直看得到这一单 */
+#scq{background:#1d2126;border-radius:14px;padding:10px;display:grid;gap:8px}
+#scq .scqhd{display:flex;align-items:center;gap:10px;min-width:0}
+#scq .scqimg{width:46px;height:46px;flex:none;border-radius:8px;overflow:hidden;background:#333}
+#scq .scqimg img,#scq .scqimg .ph{width:100%;height:100%;object-fit:cover}
+#scq .scqinfo{flex:1;min-width:0;display:grid;line-height:1.25}
+#scq .scqinfo b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scq .scqinfo span{font-size:14px;color:#b9c0c8}
+#scq .scqn{font:700 20px var(--font-body);color:#3ddc84;white-space:nowrap}
+#scq .scqbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#scq .scqbtns button,#scqok{min-height:48px;border:0;border-radius:10px;background:#2d333a;color:#fff;font:700 19px var(--font-body);cursor:pointer}
+#scq .scqbtns button.on{background:#3ddc84;color:#06240f}
+#scq .scqbtns .scqin{font-size:15px}
+#scq .scqedit{display:flex;gap:8px}
+#scqi{flex:1;min-width:0;min-height:48px;border-radius:10px;border:0;padding:0 12px;font:700 20px var(--font-body)}
+#scqok{padding:0 22px;background:#3ddc84;color:#06240f}
+#sclist{background:#16191d;border-radius:12px;padding:8px 10px;display:grid;gap:4px;font-size:14px}
+#sclist .sclr{display:flex;justify-content:space-between;gap:8px;color:#d7dde3}
+#sclist .sclr b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sclist .sclr .z{color:#ffb74d}
+#sclist .sclft{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #2a2f35;padding-top:6px}
+#sclist .scltot{font-weight:700;color:#fff}
+#scundo{border:0;border-radius:8px;background:#2d333a;color:#fff;font:600 14px var(--font-body);padding:8px 12px;cursor:pointer}
 /* 手写单相机：网页里直接拍，左下角能去相册选 */
 #hcam{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
 #hcamv{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
@@ -1261,7 +1284,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div id="gunt" role="status" hidden></div>
 <div id="scw" hidden><button id="scwx" type="button" aria-label="关闭">✕</button><div class="scwcam" style="position:relative"><video id="scwv" autoplay playsinline muted></video><div class="scwaim"></div></div><div class="scwfoot"><div id="scwst" role="status"></div><div class="scwb"><button id="scwread" class="pri" type="button" hidden>读一下</button><button id="scwshot" class="pri" type="button" hidden>拍一张</button></div></div><div class="scwb2"><button id="scwallow" type="button" hidden style="flex:1 1 100%;height:34px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 13px var(--font-body)">允许 Claude 识图</button></div><div class="scwb2" id="scwb2"></div><input id="scwfile" type="file" accept="image/*" capture="environment" hidden></div>
 <div id="hcam" hidden><video id="hcamv" autoplay playsinline muted></video><div id="hcmsg"></div><div class="hcbar"><button id="hcalb" type="button">🖼<span>相册</span></button><button id="hcshot" type="button" aria-label="拍照"></button><button id="hcx" type="button">取消</button></div></div>
-<div id="scan" hidden><button id="scx" type="button">✕ 退出</button><video id="scv" autoplay playsinline muted hidden></video><div id="scerr" hidden></div><div class="scbox" hidden></div><div id="scprev" hidden><div class="scpv"><div class="scpvimg"></div><div class="scpvinfo"><b class="c"></b><span class="p"></span></div><div class="scpvbtns"><button class="btn" id="scpvx" type="button">关</button><button class="btn primary" id="scpvadd" type="button">进单</button></div></div></div><div class="scbar"><div id="scstat" role="status"></div><div id="sccands" hidden></div><div class="scbtns"><button class="btn primary" id="scread" type="button" hidden>读编码</button><label class="scau" hidden><input type="checkbox" id="scauto">自动读</label><button class="btn primary" id="scphoto" type="button" style="flex:1;min-height:56px;font-size:18px">拍一张</button><button class="btn" id="scallow" type="button" hidden>允许 Claude</button><button class="btn" id="scdone" type="button">完成</button></div></div><input id="scfile" type="file" accept="image/*" capture="environment" hidden></div>
+<div id="scan" hidden><button id="scx" type="button">✕ 退出</button><video id="scv" autoplay playsinline muted hidden></video><div id="scerr" hidden></div><div class="scbox" hidden></div><div id="scprev" hidden><div class="scpv"><div class="scpvimg"></div><div class="scpvinfo"><b class="c"></b><span class="p"></span></div><div class="scpvbtns"><button class="btn" id="scpvx" type="button">关</button><button class="btn primary" id="scpvadd" type="button">进单</button></div></div></div><div class="scbar"><div id="sclist" hidden><div class="sclrows"></div><div class="sclft"><span class="scltot"></span><button id="scundo" type="button">↶ 撤销上一款</button></div></div><div id="scq" hidden><div class="scqhd"><span class="scqimg"></span><div class="scqinfo"><b class="c"></b><span class="p"></span></div><span class="scqn"></span></div><div class="scqbtns"><button type="button" data-q="1">1</button><button type="button" data-q="5">5</button><button type="button" data-q="6">6</button><button type="button" data-q="10">10</button><button type="button" data-q="12">12</button><button type="button" class="scqin">输入</button></div><div class="scqedit" hidden><input id="scqi" type="text" inputmode="numeric" autocomplete="off" placeholder="件数"><button type="button" id="scqok">好</button></div></div><div id="scstat" role="status"></div><div id="sccands" hidden></div><div class="scbtns"><button class="btn primary" id="scread" type="button" hidden>读编码</button><label class="scau" hidden><input type="checkbox" id="scauto">自动读</label><button class="btn primary" id="scphoto" type="button" style="flex:1;min-height:56px;font-size:18px">拍一张</button><button class="btn" id="scallow" type="button" hidden>允许 Claude</button><button class="btn" id="scdone" type="button">完成</button></div></div><input id="scfile" type="file" accept="image/*" capture="environment" hidden></div>
 <div class="finder" id="ord" hidden>
   <div class="sheet-bar"><button class="btn" id="oback" type="button">返回</button><span class="t">开单</span><button class="btn" id="ohbtn" type="button" hidden>已开的单</button></div>
   <div class="finder-body">
@@ -5959,14 +5982,59 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     return cs0.slice(0, 4);
   }
   // 扫到的加进单子：图库里对得上一款才加（价格按图库）；对不上的不再自动当“临时新款”，列出像的让人点
+  // ---- 扫描开单的手感：扫中“嘀”一声、震一下；扫中的那款直接在相机下面填件数；下面一直显示这一单 ----
+  let SCAU = null;
+  function scBeep(ok) {
+    try { navigator.vibrate && navigator.vibrate(ok ? 50 : [40, 60, 40]); } catch (e) {}
+    try { SCAU = SCAU || new (window.AudioContext || window.webkitAudioContext)(); const a = SCAU; if (a.state === 'suspended') a.resume();
+      const tone = (f, t0, d) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, a.currentTime + t0); g.gain.exponentialRampToValueAtTime(0.18, a.currentTime + t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t0 + d); o.connect(g); g.connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + d + 0.02); };
+      if (ok) tone(1750, 0, 0.09); else { tone(520, 0, 0.11); tone(390, 0.14, 0.13); }
+    } catch (e) {}
+  }
+  SC.undo = []; SC.qk = '';
+  function scLineSub(l) { return (Number(l.q) || 0) * (Number(l.price) || 0); }
+  const money = (v) => '$' + Math.round(Number(v) || 0).toLocaleString('en-US');
+  function scList() {
+    const box = $('sclist'), D = curDraft(); if ($('scan').hidden) return;
+    if (!D.lines.length) { box.hidden = true; return; } box.hidden = false;
+    const rows = box.querySelector('.sclrows'); rows.textContent = '';
+    for (const l of D.lines.slice(-3).reverse()) { const it = l.item ? BYID.get(l.item) : null, r = mk('div', 'sclr'); r.append(mk('b', '', (it && E(it).code) || l.code || '新款'), mk('span', l.q ? '' : 'z', `${l.q || 0} 件` + (l.price ? ` · ${money(scLineSub(l))}` : ''))); rows.appendChild(r); }
+    const pcs = D.lines.reduce((t, l) => t + (Number(l.q) || 0), 0), sum = D.lines.reduce((t, l) => t + scLineSub(l), 0);
+    box.querySelector('.scltot').textContent = `共 ${D.lines.length} 款 · ${pcs} 件 · ${money(sum)}`;
+    $('scundo').disabled = !SC.undo.length;
+  }
+  function scQty(ln) {
+    const p = $('scq'); if (!ln) { p.hidden = true; SC.qk = ''; return; }
+    SC.qk = ln.k; const it = ln.item ? BYID.get(ln.item) : null, im = p.querySelector('.scqimg'); im.textContent = '';
+    if (it) try { im.appendChild(ph(it)); } catch (e) {}
+    p.querySelector('.c').textContent = (it && E(it).code) || ln.code || '新款';
+    p.querySelector('.p').textContent = ln.price ? `$${ln.price}` : (it ? priceText(E(it).price) : '没价格');
+    scQtyMark(ln); p.querySelector('.scqedit').hidden = true; p.hidden = false;
+  }
+  function scQtyMark(ln) { const p = $('scq'); p.querySelector('.scqn').textContent = `${ln.q || 0} 件`; for (const b of p.querySelectorAll('.scqbtns [data-q]')) b.classList.toggle('on', Number(b.dataset.q) === Number(ln.q)); }
+  function scSetQ(n) { const D = curDraft(), ln = D.lines.find((l) => l.k === SC.qk); if (!ln) return; ln.q = Math.max(0, Math.min(99999, Math.round(n) || 0)); saveOrd(); SC.n++; scQtyMark(ln); scList(); scStat(`${ln.code} ${ln.q} 件 ✓` + (SC.stream ? '\n对准下一款' : '')); try { navigator.vibrate && navigator.vibrate(20); } catch (e) {} }
+  $('scq').querySelector('.scqbtns').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.classList.contains('scqin')) { const ed = $('scq').querySelector('.scqedit'); ed.hidden = false; $('scqi').value = ''; $('scqi').focus(); return; }
+    scSetQ(Number(b.dataset.q)); $('scq').querySelector('.scqedit').hidden = true;
+  });
+  const scqDone = () => { const v = Number(String($('scqi').value).replace(/[^0-9]/g, '')); if (v >= 0 && $('scqi').value.trim()) scSetQ(v); $('scqi').blur(); $('scq').querySelector('.scqedit').hidden = true; };
+  $('scqok').addEventListener('click', scqDone);
+  $('scqi').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); scqDone(); } });
+  $('scundo').addEventListener('click', () => {
+    const u = SC.undo.pop(); if (!u) return; const D = curDraft();
+    if (!u.had) D.lines = D.lines.filter((l) => l.k !== u.k); else { const l = D.lines.find((x) => x.k === u.k); if (l) l.q = u.q; }
+    saveOrd(); SC.n++; if (SC.qk === u.k) scQty(null); scList(); scStat(`撤销了 ${u.code}。`);
+  });
   function scAdd(raw, force, tmp, item) {
     const code = item ? String(E(item).code) : String(raw).trim().slice(0, 60), key = norm(code); if (key.length < 3) return false;
     const now = Date.now(); if (!item && !force && now - (SC.last.get(key) || 0) < 3000) return false; SC.last.set(key, now);
     const D = curDraft(); let it = item || scExact(code) || (BCM[key] ? scExact(BCM[key]) : null), ln, cands = [];
     if (!it && !isBar(code)) { const r = codeResolve([code]); if (r.it) it = r.it; else cands = r.cands || []; }
     if (!it && !tmp) it = prefixItem(code);
-    if (it && !item && !tmp) { const sb = nearSibs(it); if (sb.length > 1) { scNear(sb); scStat(`读到 ${code}，图库里有 ${sb.length} 款编码很像\n点图看大图，点“进单”加进单子`); return false; } } // 8026 和 W8026# 这种：都列出来
+    if (it && !item && !tmp) { const sb = nearSibs(it); if (sb.length > 1) { scBeep(false); scQty(null); scNear(sb); scStat(`读到 ${code}，图库里有 ${sb.length} 款编码很像\n点图看大图，点“进单”加进单子`); return false; } } // 8026 和 W8026# 这种：都列出来
     if (!it && !tmp) {
+      scBeep(false); scQty(null);
       if (cands.length) { scNear(cands); scStat(`读到 ${code}，图库里有 ${cands.length} 款像的\n点图看大图，点“进单”加进单子`); }
       else { scNear([], code); scStat(`扫到 ${code}，图库里没有这个编码\n是新款的话，点下面“当新款加进单子”`, true); }
       return false;
@@ -5974,8 +6042,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     let had = false;
     if (it) ({ ln, had } = lineFor(D.lines, it));
     else { ln = D.lines.find((l) => !l.item && norm(l.code) === key); had = !!ln; if (!ln) { ln = { k: newLineKey(), item: '', code, price: null, q: 0 }; D.lines.push(ln); } }
-    saveOrd(); SC.n++; // 扫出来的件数先是 0，回单子里填；同一款再扫不加件数
-    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    if (!(had && SC.qk === ln.k)) SC.undo.push({ k: ln.k, had, q: ln.q || 0, code: ln.code }); if (SC.undo.length > 30) SC.undo.shift();
+    saveOrd(); SC.n++; // 扫出来的件数先是 0，在相机下面直接点件数；同一款再扫不加件数
+    if (!$('scan').hidden) { if (!(had && SC.qk === ln.k)) scBeep(true); scQty(ln); scList(); } else try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
     scStat(`${it ? '图库' : '临时新款'} ${ln.code} ${had ? '已经在单子里了' : '加进单子了'}，现在 ${ln.q || 0} 件（这一单共 ${D.lines.length} 款）${$('scan').hidden ? '' : SC.stream ? '\n对准下一款' : '\n点“拍一张”继续拍'}`);
     return true;
   }
@@ -6081,7 +6150,9 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const SCA = aimAuto({ video: () => $('scv'), box: () => document.querySelector('#scan .scbox'), on: () => !!SC.stream && !SC.ai && !SC.pv, can: () => !!sample && !aiOff, read: (b) => scRead(b, true) });
   const scMotion = () => SCA.tick();
   async function scBurst() {
-    $('scan').hidden = false; SC.last.clear(); SC.n = 0; SC.prev = SC.lastSig = null; SC.stable = 0; $('scerr').style.whiteSpace = 'pre-line'; $('scerr').hidden = true; scLive(false);
+    try { SCAU = SCAU || new (window.AudioContext || window.webkitAudioContext)(); SCAU.resume(); } catch (e) {} // 声音要在点按钮时先打开
+    SC.undo = []; scQty(null);
+    $('scan').hidden = false; scList(); SC.last.clear(); SC.n = 0; SC.prev = SC.lastSig = null; SC.stable = 0; $('scerr').style.whiteSpace = 'pre-line'; $('scerr').hidden = true; scLive(false);
     try {
       SC.stream = await camOpen();
       $('scv').srcObject = SC.stream; await $('scv').play();
