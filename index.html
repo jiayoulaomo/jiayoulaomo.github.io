@@ -7093,7 +7093,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
     try {
       SW.stream = await camOpen();
       const v = $('scwv'); v.srcObject = SW.stream; await v.play();
-      const fitH = () => { if (v.videoWidth) v.style.height = Math.round(Math.min(innerHeight * 0.32, 300, v.clientWidth * v.videoHeight / v.videoWidth)) + 'px'; swDock(); }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
+      const fitH = () => { if (v.videoWidth) v.style.height = Math.round(Math.min(innerHeight * 0.5, 460, v.clientWidth * v.videoHeight / v.videoWidth)) + 'px'; swDock(); }; fitH(); v.onresize = fitH; v.onloadedmetadata = fitH;
     } catch (e) {
       SW.stream = null; w.classList.add('shot'); $('scwshot').hidden = false; $('scwread').hidden = true;
       swStat('这里打不开实时摄像头（' + ((e && e.name) || '?') + '），\n点“拍一张”连着拍，拍完自动打开。'); return;
