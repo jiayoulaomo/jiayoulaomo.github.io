@@ -45,6 +45,8 @@ h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .04em; white-
 .search { display: flex; gap: 8px; }
 #q { flex: 1; min-width: 0; font: 500 17px var(--font-code); padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
 #q:focus { outline: none; border-color: var(--accent); }
+/* 数字键盘 ↔ 字母键盘（有的输入法在数字键盘里切不回字母） */
+.kbsw { font: inherit; font-weight: 700; font-size: 13px; padding: 0; width: 46px; flex: none; border: 0; border-radius: 12px; background: var(--soft); color: var(--fg); cursor: pointer; }
 #qmode { font: inherit; font-weight: 700; padding: 0; width: 44px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap; }
 .ofrow { display: flex; gap: 8px; }
 .ofrow #ofree { flex: 1; min-width: 0; }
@@ -949,6 +951,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   <div class="search">
     <button id="qmode" class="noi18n" type="button" title="点一下换成按价格搜"></button>
     <input id="q" type="search" inputmode="numeric" autocomplete="off" placeholder="搜编码、牌子或款式，如 睡衣" aria-label="按编码、牌子或款式搜索">
+    <button id="qkb" class="kbsw noi18n" type="button" aria-label="换成字母键盘">ABC</button>
     <button id="clear" type="button">清空</button>
     <div id="qhist" hidden></div>
     <input id="file" type="file" accept="image/*" multiple hidden>
@@ -1250,7 +1253,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   <div class="sheet-bar"><button class="btn" id="oback" type="button">返回</button><span class="t">开单</span><button class="btn" id="ohbtn" type="button" hidden>已开的单</button></div>
   <div class="finder-body">
     <div class="otrow"><div class="dtabs" id="otabs"></div><button class="btn" id="onew" type="button">＋ 新开一单</button><button class="btn" id="olbtn" type="button" hidden>📋 全部单子</button></div>
-    <div class="search"><input id="oq" type="search" inputmode="numeric" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="oqclear" type="button">清空</button></div>
+    <div class="search"><input id="oq" type="search" inputmode="numeric" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="okb" class="kbsw noi18n" type="button" aria-label="换成字母键盘">ABC</button><button id="oqclear" type="button">清空</button></div>
     <div class="grid mini" id="ores"></div>
     <details id="ohandv" hidden><summary>📄 对照手写单原图</summary><img id="ohandimg" alt="手写单"></details>
     <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
@@ -1523,7 +1526,12 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   // 键盘：搜索框一律先弹系统的数字键盘（大部分只输数字）
   let QKB = 'num';
-  function qkbSet() { $('q').inputMode = 'numeric'; } // 只用系统键盘，先弹数字的
+  function qkbSet() { $('q').inputMode = 'numeric'; kbLab($('qkb'), $('q')); } // 先弹数字的
+  // ABC / 123 按钮：换键盘（先收起再弹出，键盘才会换）
+  function kbLab(b, inp) { if (!b) return; const num = inp.inputMode === 'numeric'; b.textContent = num ? 'ABC' : '123'; b.setAttribute('aria-label', num ? '换成字母键盘' : '换成数字键盘'); }
+  for (const [bid, iid] of [['qkb', 'q'], ['okb', 'oq']]) { const b = $(bid), inp = $(iid); if (!b || !inp) continue;
+    b.addEventListener('pointerdown', (ev) => ev.preventDefault());
+    b.addEventListener('click', () => { inp.inputMode = inp.inputMode === 'numeric' ? 'text' : 'numeric'; kbLab(b, inp); inp.blur(); setTimeout(() => inp.focus(), 60); }); }
   function run(keepScroll) {
     const raw = $('q').value.trim(); const q = norm(raw.replace(/9999/g, '')); const ql = raw.toLowerCase();
     const fn = FILTERS.find((f) => f[0] === filter)[2];
