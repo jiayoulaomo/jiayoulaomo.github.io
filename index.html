@@ -5828,7 +5828,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // ---- Google 模型（老板在 Supabase 后台接的 hand）：扫描、手写单都先用它；免费次数用完先用手机，过一会儿自动换回来 ----
   const GEM = { until: Number(localStorage.getItem('gemUntil')) || 0, fails: Number(localStorage.getItem('gemFails')) || 0, off: false, scanOk: true, why: '' };
   // 没用上 Google 的原因，说给人听
-  function gemWhy() { const w = String(GEM.why || ''); return ({ login: '没登录', member: '这个账号不在人员名单里', nokey: '后台没找到 GEMINI_API_KEY', net: '连不上后台', timeout: 'Google 太久没回', nomodel: 'Google 账号里没有能用的模型', models: '后台拿不到 Google 的模型列表（key 可能不对）', quota: '免费次数用完了', img: '图片太大', parse: 'Google 回的看不懂' })[w] || ('Google 那边出错：' + w); }
+  function gemWhy() { const w = String(GEM.why || ''); return ({ login: '没登录', member: '这个账号不在人员名单里', nokey: '后台没找到 GEMINI_API_KEY', net: '连不上后台', timeout: 'Google 太久没回', slow: 'Google 太久没回', nomodel: 'Google 账号里没有能用的模型', models: '后台拿不到 Google 的模型列表（key 可能不对）', quota: '免费次数用完了', img: '图片太大', parse: 'Google 回的看不懂' })[w] || ('Google 那边出错：' + w); }
   function gemApi() { let api = null; try { api = window.SBACC && SBACC.session && SBACC.api(); } catch (e) {} return api && api.fn ? api : null; }
   const gemCool = () => !!gemApi() && !GEM.off && Date.now() < GEM.until && GEM.fails > 0; // 次数用完、在等
   function gemSave() { try { localStorage.setItem('gemUntil', String(GEM.until)); localStorage.setItem('gemFails', String(GEM.fails)); } catch (e) {} }
@@ -6197,7 +6197,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   async function handAI(file) {
     if (gemCool()) return { err: 'quota' }; if (!gemApi()) return null;
     let b64 = ''; try { b64 = await gemB64(file, 1600); } catch (e) { return null; }
-    const d = await gemCall({ img: b64 }, 40000);
+    const d = await gemCall({ img: b64 }, 60000);
     if (d && d.err) return d; if (!d || !Array.isArray(d.lines)) return null;
     const num = (v) => { const n = Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9.]/g, '')); return n > 0 ? n : 0; }, lines = [];
     for (const l of d.lines) {

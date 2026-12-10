@@ -45,6 +45,8 @@ Deno.serve(async (req) => {
   // 网页带什么请求头都放行（新版 supabase-js 会多带几个）
   const ask = req.headers.get('access-control-request-headers'); if (ask) CORS = { ...CORS, 'Access-Control-Allow-Headers': ask };
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  // 浏览器直接打开（GET）：看看 key 能不能用、会用哪几个模型（不显示 key）
+  if (req.method === 'GET') { if (!KEY) return out({ error: 'nokey' }); try { return out({ ok: true, models: await models() }); } catch (_e) { return out({ error: 'models' }); } }
   if (req.method !== 'POST') return out({ error: 'method' }, 405);
   if (!KEY) return out({ error: 'nokey' }, 500);
   // 是不是网站里登录的人、在不在人员名单里
@@ -60,17 +62,23 @@ Deno.serve(async (req) => {
   let img = '', mode = '', ex = '';
   try { const b = await req.json(); img = String(b.img || ''); mode = String(b.mode || ''); ex = String(b.ex || '').slice(0, 300); } catch (_e) {}
   if (!img || img.length > 8_000_000) return out({ error: 'img' }, 400);
-  const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: mode === 'code' ? CODE_PROMPT(ex) : PROMPT }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
+  const contents = [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: mode === 'code' ? CODE_PROMPT(ex) : PROMPT }] }];
+  // 新的 Flash 默认会“想”很久：让它少想一点（读字用不着），不认这个设置的模型就不加
+  const cfg = (think: boolean) => JSON.stringify({ contents, generationConfig: Object.assign({ temperature: 0, responseMimeType: 'application/json' }, think ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) });
+  const t0 = Date.now(), budget = mode === 'code' ? 20000 : 50000; // 整个最多等这么久（网页那边等 60 秒）
   let last = 'none';
   let ms: string[] = []; try { ms = await models(); } catch (_e) { return out({ error: 'models' }, 502); }
   if (!ms.length) return out({ error: 'nomodel' }, 502);
   for (const mdl of ms) {
-    const r = await fetch(G + 'models/' + mdl + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body });
+    const left = budget - (Date.now() - t0); if (left < 4000) { last = last === 'none' ? 'slow' : last; break; }
+    const call = async (think: boolean) => { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), left); try { return await fetch(G + 'models/' + mdl + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': KEY }, body: cfg(think), signal: ac.signal }); } finally { clearTimeout(tm); } };
+    let r: Response;
+    try { r = await call(/gemini-[3-9]/.test(mdl)); if (r.status === 400) r = await call(false); } catch (_e) { last = 'slow'; continue; } // 太慢：换下一个模型
     if (r.status === 429) { last = 'quota'; continue; } // 这个模型今天的免费次数用完了，换下一个
     if (!r.ok) { last = 'http' + r.status + ' ' + mdl; continue; }
     const j = await r.json();
     const t = ((j.candidates || [])[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('');
-    try { const o = JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, '')); return out(mode === 'code' ? { ok: true, model: mdl, codes: Array.isArray(o.codes) ? o.codes : [] } : { ok: true, model: mdl, lines: o.lines || [], total: o.total ?? null }); }
+    try { const o = JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, '')); return out(mode === 'code' ? { ok: true, model: mdl, ms: Date.now() - t0, codes: Array.isArray(o.codes) ? o.codes : [] } : { ok: true, model: mdl, lines: o.lines || [], total: o.total ?? null }); }
     catch (_e) { last = 'parse'; continue; }
   }
   return out({ error: last }, last === 'quota' ? 429 : 502);
