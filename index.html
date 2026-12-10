@@ -6042,17 +6042,18 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     }
   }
   async function readCodes(img, signal) {
-    // App 里：先用手机自带的 ML Kit 认（又快又不怕倒、不怕斜）；认不出再走下面
+    // App 里：手机自带的 ML Kit 和网页的快读一起读，谁先对上图库就用谁（正着拿网页快读更快；倒着、斜着 ML Kit 能认）
     if (NOCR) {
-      try {
-        const N = await nativeRead(img);
-        if (N.hit.length) { OCR_SEEN = N.seen; OCR_CODE = ''; OCR_NEAR = []; return N.hit; }
-        if (N.words && N.words.length) { const cc = N.words.filter((c) => /[A-Za-z]/.test(c) && (c.match(/\d/g) || []).length >= 2 && norm(c).length >= 5); OCR_SEEN = N.seen; OCR_CODE = cc[0] || ''; OCR_NEAR = OCR_CODE ? codeResolve([OCR_CODE]).cands.slice(0, 12) : []; }
-        if (!GEM.scanOk || !gemApi() || gemCool()) return [];
-      } catch (e) {}
+      const quick = (sample && sample.local && window.__ppLine) ? window.__ppLine(img).then((rows) => { const ws = rows.flat(); return { hit: catMatch(ws), seen: ws.map((w) => w.text).join(' ').slice(0, 48) }; }).catch(() => null) : Promise.resolve(null);
+      const nat = nativeRead(img).catch(() => null);
+      const R = await new Promise((res) => { let n = 0; const one = (x) => { if (x && x.hit && x.hit.length) res(x); else if (++n === 2) res(null); }; quick.then(one); nat.then(one); });
+      if (R) { OCR_SEEN = R.seen || ''; OCR_CODE = ''; OCR_NEAR = []; return R.hit; }
+      const N = await nat;
+      if (N && N.words && N.words.length) { const cc = N.words.filter((c) => /[A-Za-z]/.test(c) && (c.match(/\d/g) || []).length >= 2 && norm(c).length >= 5); OCR_SEEN = N.seen; OCR_CODE = cc[0] || ''; OCR_NEAR = OCR_CODE ? codeResolve([OCR_CODE]).cands.slice(0, 12) : []; }
+      if (!GEM.scanOk || !gemApi() || gemCool()) return [];
     }
     // 第一步：快读（不跑“找字”模型，直接认框里的一两行字，零点几秒）；对上图库就直接用，不用再仔细读、也不用问 Google
-    if (sample && sample.local && window.__ppLine) {
+    if (!NOCR && sample && sample.local && window.__ppLine) {
       try {
         const rows = await window.__ppLine(img), ws = rows.flat();
         const hit = catMatch(ws); // 只认整块字跟图库编码一模一样的（快读看漏了字就交给后面仔细读，不猜）
