@@ -6473,13 +6473,16 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('hcshot').addEventListener('click', () => {
     const v = $('hcamv'); if (!HC.stream || !v.videoWidth) return;
     const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+    hcClose(); // 先关相机：手机慢的时候连按两下也只拍一张
     try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
-    c.toBlob((b) => { hcClose(); if (b) hcFeed(new File([b], 'hand.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+    c.toBlob((b) => { if (b) hcFeed(new File([b], 'hand.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
   });
   $('hcalb').addEventListener('click', () => { const inp = HC.input; hcClose(); if (inp) inp.click(); });
   $('hcx').addEventListener('click', hcClose);
   $('ohand').addEventListener('click', () => openHandCam('ohandin'));
-  $('ohandin').addEventListener('change', async (ev) => {
+  let ohandBusy = false;
+  $('ohandin').addEventListener('change', async (ev) => { if (ohandBusy) { ev.target.value = ''; return; } ohandBusy = true; try { await ohandGo(ev); } finally { ohandBusy = false; } });
+  async function ohandGo(ev) {
     const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
     const hst = (t, err) => { $('ohst').textContent = t || ''; $('ohst').classList.toggle('err', !!err); };
     const D = curDraft(); hst('正在读手写单…（第一次要下载识别程序，稍等）');
@@ -6504,7 +6507,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     hst(`从手写单读到 ${got.length} 行、共 ${pcs} 件，${totTxt}。` + (linked ? `（${linked} 行认出了编码）` : '') + '请对照原图核对，没编码的行把编码补上，就会出现图库里的图。', !!R.tot && !R.ok);
     // 补充说明各自一段（翻译按一段一段对）
     for (const t of [aiNote, uns.length ? `没把握的 ${uns.length} 行：${uns.map((g) => `${money(g.price)}×${g.q}`).join('、')}，重点看一下。` : '', lump.length ? `只写了金额的（${lump.map((g) => money(g.price)).join('、')}）先当 1 件加进来了。` : '']) if (t) $('ohst').appendChild(document.createTextNode(' ' + t));
-  });
+  }
   $('scdone').addEventListener('click', scClose);
   // ---- 扫描机（扫码枪）：USB/蓝牙的扫描机就像一个打字很快的键盘，扫一下会“打”出编码再按回车 ----
   // 在开单页（或开单扫描开着）：直接加进这一单；在别的页面：打开那一款。不用先点哪个框。
@@ -7366,7 +7369,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
   // 有的手机一打开镜头就是放大的：调回最小倍数；能持续对焦就开持续对焦
   function camTune(st) {
     try { const tr = st.getVideoTracks()[0], c = tr.getCapabilities ? tr.getCapabilities() : {}, adv = {};
-      if (c.zoom && typeof c.zoom.min === 'number') adv.zoom = c.zoom.min;
+      if (c.zoom && typeof c.zoom.min === 'number') adv.zoom = Math.min(Math.max(c.zoom.min, 1), typeof c.zoom.max === 'number' ? c.zoom.max : 1); // 1 倍；有的手机最小是 0.5 倍（广角镜头，近处对不上焦会糊）
       if (Array.isArray(c.focusMode) && c.focusMode.includes('continuous')) adv.focusMode = 'continuous';
       if (Object.keys(adv).length) tr.applyConstraints({ advanced: [adv] }).catch(() => {}); } catch (e) {}
   }
