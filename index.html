@@ -1012,7 +1012,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       <div id="pform" class="acc-sec" hidden>
         <div class="search"><input id="pq" type="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="pqclear" type="button">清空</button></div>
         <div class="grid mini" id="pres"></div>
-        <div class="ofrow"><button class="btn" id="phand" type="button">📝 手写单</button><input id="phandin" type="file" accept="image/*" hidden><button class="btn" id="pfree" type="button">＋ 图库里没有的衣服</button></div>
+        <div class="ofrow"><button class="btn" id="phand" type="button">📝 手写单</button><input id="phandin" type="file" accept="image/*" capture="environment" hidden><button class="btn" id="pfree" type="button">＋ 图库里没有的衣服</button></div>
         <section class="box"><h2>叫了哪些货</h2><ol class="olines" id="plines"></ol><div class="ototal"><span id="pcount"></span></div></section>
         <div class="box">
           <div class="field"><label for="ponote">供应商 / 备注</label><input id="ponote" type="text" autocomplete="off"></div>
@@ -1026,7 +1026,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <div id="wh-in" hidden>
       <div class="search"><input id="iq" type="search" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="iqclear" type="button">清空</button></div>
       <div class="grid mini" id="ires"></div>
-      <div class="ofrow"><button class="btn" id="ihand" type="button">📝 手写单</button><input id="ihandin" type="file" accept="image/*" hidden><button class="btn" id="ifree" type="button">＋ 图库里没有的衣服</button></div>
+      <div class="ofrow"><button class="btn" id="ihand" type="button">📝 手写单</button><input id="ihandin" type="file" accept="image/*" capture="environment" hidden><button class="btn" id="ifree" type="button">＋ 图库里没有的衣服</button></div>
       <section class="box"><h2>这次到的货</h2><ol class="olines" id="ilines"></ol><div class="ototal"><span id="icount"></span><b id="itotal"></b></div></section>
       <div class="box">
         <div class="field"><label for="idate">到货时间</label><input id="idate" type="datetime-local"></div>
@@ -1258,7 +1258,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <div class="search"><input id="oq" type="search" inputmode="numeric" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="okb" class="kbsw noi18n" type="button" aria-label="换成字母键盘">ABC</button><button id="oqclear" type="button">清空</button></div>
     <div class="grid mini" id="ores"></div>
     <details id="ohandv" hidden><summary>📄 对照手写单原图</summary><img id="ohandimg" alt="手写单"></details>
-    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
+    <div class="ofrow"><button class="btn" id="oscan2" type="button" hidden>📷 扫描</button><button class="btn" id="ohand" type="button" hidden>📝 手写单</button><input id="ohandin" type="file" accept="image/*" capture="environment" hidden><button class="btn" id="ofree" type="button">＋ 图库里没有的衣服</button></div><p class="status" id="ohst" role="status"></p>
     <section class="box"><div class="oshr"><h2 id="olines-h">这一单</h2><button class="btn" id="oshare" type="button" hidden>🔗 共享给别人清点</button></div><p class="hint oshh" id="oshh" hidden></p><ol class="olines" id="olines"></ol><div class="ototal"><span id="ocount"></span><b id="ototal"></b></div></section>
     <div class="box">
       <div class="field"><label for="onote">备注</label><input id="onote" type="text" autocomplete="off"></div>
