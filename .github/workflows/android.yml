@@ -22,7 +22,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: android-actions/setup-android@v3
       - name: Build APK
         working-directory: appsrc
         env:
@@ -32,6 +31,8 @@ jobs:
           set -o pipefail
           {
             test -n "$KS_PASS" || { echo "缺少 APK_KEY_PASS（GitHub 仓库设置 → Secrets → Actions 里加上）"; exit 1; }
+            echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"; ls "$ANDROID_HOME" || true
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
             # 第一次打包：用你设的密码（APK_KEY_PASS）生成签名钥匙，加密后存进仓库；以后每次都用同一把钥匙，App 才能覆盖更新
             if [ ! -f release.p12.enc ]; then
               keytool -genkeypair -keystore /tmp/new.p12 -storetype PKCS12 -alias jyl -keyalg RSA -keysize 2048 -validity 12000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Jiayou Laomo, O=Jiayou Laomo, C=MX"
@@ -62,8 +63,10 @@ jobs:
         run: |
           mkdir -p app
           { echo "失败：run ${{ github.run_number }} $(date -u +%FT%TZ)"; tail -n 400 /tmp/build.log 2>/dev/null; } > app/build-log.txt
+          tail -n 60 app/build-log.txt
           git config user.name "jiayoulaomo-bot"
           git config user.email "jiayoulaomo-bot@users.noreply.github.com"
           git add app/build-log.txt
           git commit -m "安卓 App 打包失败的记录 ${{ github.run_number }}" || true
-          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done || echo "存不回仓库（可能是仓库设置里 Actions 没有写权限）"
+          exit 0
