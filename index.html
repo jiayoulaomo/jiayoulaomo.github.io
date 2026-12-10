@@ -958,6 +958,55 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 .meta2 { font-size: 12px; color: var(--muted); }
 .btn { border-radius: var(--r-sm); }
 .fab { background: var(--brand); color: var(--brand-fg); border: 0; border-radius: 18px; box-shadow: 0 12px 30px rgba(31,68,214,.35); }
+
+/* ===== 西语、手机字体调大时不出框（2026-12） ===== */
+#onew { flex: none; min-width: 44px; padding: 0 12px; font-size: 22px; line-height: 1; }
+/* 图库顶部：放不下时按钮换到下一行，标题不被挤成“家有…” */
+.head { flex-wrap: wrap; row-gap: 8px; }
+.head .ttl { flex: 1 0 auto; }
+.head .acts { margin-left: auto; }
+/* 三个筛选下拉框：太挤时自动换行 */
+.tools { flex-wrap: wrap; }
+.tools select { flex: 1 1 0; min-width: 7em; }
+/* 卡片上的长价格（比如“139 / 120 (captura)”）可以换行，不跑出卡片 */
+.crow .price { white-space: normal; max-width: 100%; text-align: right; overflow-wrap: anywhere; }
+/* 全屏页标题栏：放不下时右边的按钮换到第二行，标题不截断 */
+.sheet-bar { flex-wrap: wrap; row-gap: 6px; }
+.sheet-bar .t { flex: 1 0 auto; max-width: 100%; }
+/* 一排选项按钮（本店/花店、现金/转账、已开的单的分类…）：字多时按钮自动变宽、换行 */
+.locpick:not(#ak) button { min-width: max-content; padding-inline: 10px; }
+.money .locpick button, #acc-add .locpick:not(#ak) button, .redit .locpick button { min-width: max-content; }
+/* 仓库、调货、盘点等分页：字长时分成两行，不重叠 */
+.acc-tabs:not(#acctabs) { display: flex; flex-wrap: wrap; }
+.acc-tabs:not(#acctabs) button { flex: 1 1 auto; padding-inline: 10px; }
+#acctabs button { flex: 1 0 auto; padding-inline: 12px; }
+/* 仓库里的内容不再把页面撑宽 */
+.acc-sec { grid-template-columns: minmax(0, 1fr); }
+.acc-sec > .btn { white-space: normal; height: auto; }
+/* 开单：扫描 / 手写单 / 图库里没有的衣服，放不下时换行；单子里的 清零 +10 +12 确定 也是 */
+.ofrow { flex-wrap: wrap; }
+.ofrow > .btn { flex: 1 1 auto; white-space: nowrap; }
+.oline.ordl .qrow2, .oline .qrow { flex-wrap: wrap; }
+.oline .qrow button { white-space: nowrap; }
+/* 表格：数字列宽度跟着字体大小变；西语表头可以两行 */
+.tbl col.c-n { width: max(60px, 3.6em); } .tbl col.c-g { width: max(48px, 3.2em); } .tbl col.c-s { width: max(40px, 2.8em); } .tbl.rk col.c-no { width: max(28px, 1.9em); }
+:lang(es) .tbl col.c-g { width: max(50px, 2.8em); } :lang(es) .tbl col.c-s { width: max(46px, 2.6em); }
+:lang(es) .tbl th { white-space: normal; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; font-size: 11px; }
+/* 销量排行表：先让编码那一栏放得下，数字栏按内容宽度 */
+.tbl.rk { table-layout: auto; }
+.tbl.rk col.c-n, .tbl.rk col.c-s { width: auto; }
+.tbl.rk td.r { width: 1%; }
+.tbl.rk th { overflow-wrap: normal; white-space: nowrap; }
+:lang(es) .tbar select { max-width: 48%; }
+/* 账本日结：现金 / 转账 / 刷卡 那一栏留够宽度 */
+:lang(es) .czr { grid-template-columns: 7.5em minmax(0, 1fr) auto; }
+.czr > :first-child { overflow-wrap: anywhere; }
+#ak button { white-space: normal; overflow-wrap: anywhere; }
+#plmode button { white-space: normal; height: auto; }
+.tbar { flex-wrap: wrap; }
+.tbar input { min-width: 8em; }
+:lang(es) .tbar select { max-width: none; flex: 1 1 auto; }
+:lang(es) #ak { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 </style>
 
 <div class="bar"><div class="bar-in">
@@ -1289,7 +1338,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="finder" id="ord" hidden>
   <div class="sheet-bar"><button class="btn" id="oback" type="button">返回</button><span class="t">开单</span><button class="btn" id="ohbtn" type="button" hidden>已开的单</button></div>
   <div class="finder-body">
-    <div class="otrow"><div class="dtabs" id="otabs"></div><button class="btn" id="onew" type="button">＋ 新开一单</button><button class="btn" id="olbtn" type="button" hidden>📋 全部单子</button></div>
+    <div class="otrow"><div class="dtabs" id="otabs"></div><button class="btn" id="onew" type="button" aria-label="新开一单" title="新开一单">＋</button><button class="btn" id="olbtn" type="button" hidden>📋 全部单子</button></div>
     <div class="search"><input id="oq" type="search" inputmode="numeric" autocomplete="off" placeholder="输编码找衣服" aria-label="找衣服"><button id="okb" class="kbsw noi18n" type="button" aria-label="换成字母键盘">ABC</button><button id="oqclear" type="button">清空</button></div>
     <div class="grid mini" id="ores"></div>
     <details id="ohandv" hidden><summary>📄 对照手写单原图</summary><img id="ohandimg" alt="手写单"></details>
