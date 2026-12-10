@@ -6003,6 +6003,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     }
     return best || { hit: [], seen: '', words: [] };
   }
+  // App 里：ML Kit 第一次用要准备（有的手机还要下载识别模型），打开 App 就先空跑一次，扫的时候就快了
+  if (NOCR) setTimeout(() => { try { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d').fillRect(0, 0, 64, 32); NOCR.recognize({ image: c.toDataURL('image/jpeg').split(',')[1], rotation: 0, barcodes: false }).catch(() => {}); } catch (e) {} }, 1500);
   // 网站上的“下载安卓 App”：登录后、用安卓手机浏览器打开时才出现（App 里不出现）
   let apkVer = null;
   async function apkUI() {
@@ -6255,7 +6257,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       A.busy = true; box.classList.add('busy');
       // 没读到就轮流换：正着读框里 → 倒过来 → 整个画面 → 横过来（左、右）→ 整个画面倒过来；吊牌倒着、横着拿也能读
       const [full, rot] = AIM_SEQ[A.fails % AIM_SEQ.length];
-      let hit = false; GEM.scanOk = A.fails === 0; try { hit = await o.read(await aimFrame(v, full ? null : box, rot)); } catch (e) {} GEM.scanOk = true;
+      let hit = false; GEM.scanOk = NOCR ? A.fails >= 5 : A.fails === 0; try { hit = await o.read(await aimFrame(v, full ? null : box, rot)); } catch (e) {} GEM.scanOk = true;
       A.busy = false; box.classList.remove('busy');
       if (hit) { A.lock = true; A.fails = 0; box.classList.remove('ready'); } else { A.fails++; A.next = Date.now() + (A.fails < AIM_SEQ.length ? 150 : A.fails < AIM_SEQ.length * 2 ? 400 : 2000); }
     };
