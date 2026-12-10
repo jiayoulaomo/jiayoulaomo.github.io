@@ -281,6 +281,7 @@
 
   window.claude = {
     use: async (name) => {
+      if (name === 'sample') return window.LOCAL_SAMPLE || null; // 本机识别（ocr.js）：没登录也能扫编码
       await boot();
       if (!API) return null;
       if (name === 'db') return NS === 'ledger' && !has('ledger') ? null : DB;
