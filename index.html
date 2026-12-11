@@ -6014,11 +6014,11 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // App 里：网站上有更新的安装包时提醒一次
   // 安装包放在另一个网址（GitHub 原文件）：App 遇到别的网址会交给手机浏览器打开，浏览器把新安装包下载下来，点一下就能装（旧版 App 也行）
   // 提醒一直留着，点“更新”或“以后再说”才关；每次打开 App 都会检查
-  // 打开 App 时查一次；App 从后台切回来（没重新打开）也会再查，最多 10 分钟查一次
+  // 打开 App 时查一次；App 从后台切回来（没重新打开）也会再查，最多 10 分钟查一次（1.0.10 起 App 自己弹提醒，网页这边只管旧版）
   let updAt = 0;
   async function appUpdCheck() {
     if (Date.now() - updAt < 600e3) return; updAt = Date.now();
-    try { const [me, v] = await Promise.all([NOCR.info(), fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json())]); if (v && me && Number(v.code) > Number(me.code)) { gunToast(`有新版 App（${v.name}），点“更新”下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）`, false, [['更新', () => { location.href = 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/jiayoulaomo.apk?v=' + v.code; }], ['以后再说', () => {}]]); clearTimeout(gunTT); } } catch (e) { updAt = 0; }
+    try { const [me, v] = await Promise.all([NOCR.info(), fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json())]); if (v && me && Number(me.code) < 10 && Number(v.code) > Number(me.code)) { gunToast(`有新版 App（${v.name}），点“更新”下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）`, false, [['更新', () => { location.href = 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/jiayoulaomo.apk?v=' + v.code; }], ['以后再说', () => {}]]); clearTimeout(gunTT); } } catch (e) { updAt = 0; }
   }
   if (NATIVE && NOCR) { setTimeout(appUpdCheck, 4000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(appUpdCheck, 1500); }); }
   // App 里手机的返回键：先关掉最上面打开的页面/弹窗（跟点它的“返回”“×”一样）；什么都没开时交回 App（再按一次退出）
