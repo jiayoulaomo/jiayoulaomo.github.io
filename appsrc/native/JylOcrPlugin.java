@@ -4,12 +4,15 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.util.Base64;
+import java.util.List;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.barcode.BarcodeScanner;
 import com.google.mlkit.vision.barcode.BarcodeScanning;
 import com.google.mlkit.vision.barcode.common.Barcode;
@@ -19,7 +22,8 @@ import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
-// 网页把一张 JPEG（base64）交过来，用手机里的 Google ML Kit 认字（和条码），把每一行字、位置、角度交回去
+// 网页把一张 JPEG（base64）交过来，用装在 App 里的 Google ML Kit 认字（和条码），把每一行字、位置、角度交回去
+// 识别模型直接打包在 App 里：装好就能用，不用等手机再去下载，没网也能认
 @CapacitorPlugin(name = "JylOcr")
 public class JylOcrPlugin extends Plugin {
   private TextRecognizer rec;
@@ -41,37 +45,41 @@ public class JylOcrPlugin extends Plugin {
     if (bm == null) { call.reject("bad image"); return; }
     final InputImage img = InputImage.fromBitmap(bm, rot);
     if (rec == null) rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+    if (wantBar && bar == null) bar = BarcodeScanning.getClient();
     final long t0 = System.currentTimeMillis();
-    rec.process(img)
-      .addOnSuccessListener(text -> {
-        final JSArray lines = new JSArray();
-        for (Text.TextBlock b : text.getTextBlocks()) {
-          for (Text.Line l : b.getLines()) {
-            JSObject o = new JSObject();
-            o.put("text", l.getText());
-            try { o.put("angle", l.getAngle()); o.put("conf", l.getConfidence()); } catch (Throwable ignore) {}
-            Rect r = l.getBoundingBox();
-            if (r != null) { o.put("x", r.left); o.put("y", r.top); o.put("w", r.width()); o.put("h", r.height()); }
-            lines.put(o);
-          }
+    // 认字和条码同时跑（以前是认完字再扫条码，一张要等两遍）
+    final Task<Text> tt = rec.process(img);
+    final Task<List<Barcode>> tb = wantBar ? bar.process(img) : null;
+    final Task<List<Task<?>>> all = tb != null ? Tasks.whenAllComplete(tt, tb) : Tasks.whenAllComplete(tt);
+    all.addOnCompleteListener(done -> {
+      if (!tt.isSuccessful()) {
+        Exception e = tt.getException();
+        call.reject(String.valueOf(e != null ? e.getMessage() : "ocr failed"));
+        return;
+      }
+      final JSArray lines = new JSArray();
+      for (Text.TextBlock b : tt.getResult().getTextBlocks()) {
+        for (Text.Line l : b.getLines()) {
+          JSObject o = new JSObject();
+          o.put("text", l.getText());
+          try { o.put("angle", l.getAngle()); o.put("conf", l.getConfidence()); } catch (Throwable ignore) {}
+          Rect r = l.getBoundingBox();
+          if (r != null) { o.put("x", r.left); o.put("y", r.top); o.put("w", r.width()); o.put("h", r.height()); }
+          lines.put(o);
         }
-        final JSObject res = new JSObject();
-        res.put("lines", lines);
-        res.put("ms", System.currentTimeMillis() - t0);
-        res.put("w", bm.getWidth());
-        res.put("h", bm.getHeight());
-        if (!wantBar) { call.resolve(res); return; }
-        if (bar == null) bar = BarcodeScanning.getClient();
-        bar.process(img)
-          .addOnSuccessListener(bs -> {
-            JSArray a = new JSArray();
-            for (Barcode x : bs) if (x.getRawValue() != null) a.put(x.getRawValue());
-            res.put("barcodes", a);
-            call.resolve(res);
-          })
-          .addOnFailureListener(e -> call.resolve(res));
-      })
-      .addOnFailureListener(e -> call.reject(String.valueOf(e.getMessage())));
+      }
+      final JSObject res = new JSObject();
+      res.put("lines", lines);
+      res.put("ms", System.currentTimeMillis() - t0);
+      res.put("w", bm.getWidth());
+      res.put("h", bm.getHeight());
+      if (tb != null && tb.isSuccessful()) {
+        JSArray a = new JSArray();
+        for (Barcode x : tb.getResult()) if (x.getRawValue() != null) a.put(x.getRawValue());
+        res.put("barcodes", a);
+      }
+      call.resolve(res);
+    });
   }
 
   @PluginMethod

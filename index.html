@@ -5990,18 +5990,14 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let NOCR = null; try { if (NATIVE && window.Capacitor.registerPlugin) NOCR = window.Capacitor.registerPlugin('JylOcr'); } catch (e) {}
   async function blobB64(b) { return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(b); }); }
-  async function nativeRead(img) {
-    const b64 = await blobB64(img); let best = null;
-    for (const rot of [0, 180]) { // 正着认不出，转过来再认一次（倒着拿）
-      const r = await NOCR.recognize({ image: b64, rotation: rot, barcodes: rot === 0 }); const H = r.h || 1;
-      // 条码：对得上图库就直接用
-      for (const raw of r.barcodes || []) { const k = norm(raw), it = (BCM[k] ? scExact(BCM[k]) : null) || scExact(raw) || prefixItem(raw); if (it) return { hit: [String(E(it).code)], seen: raw }; }
-      const lines = (r.lines || []).slice().sort((a, b) => Math.abs((a.y || 0) + (a.h || 0) / 2 - H / 2) - Math.abs((b.y || 0) + (b.h || 0) / 2 - H / 2)); // 离框中间近的行先认
-      const seen = lines.map((l) => l.text).join(' ').slice(0, 48);
-      for (const l of lines) { const ws = String(l.text || '').split(/\s+/).filter(Boolean).map((t, i) => ({ text: t, x: (l.x || 0) + i * 10, y: l.y || 0, h: l.h || 10, w: 10 })); const hit = catMatch(ws); if (hit.length) return { hit, seen }; }
-      if (!best && lines.length) best = { hit: [], seen, words: lines.flatMap((l) => String(l.text || '').split(/\s+/).filter(Boolean)) };
-    }
-    return best || { hit: [], seen: '', words: [] };
+  async function nativeRead(img) { // 只读一遍；倒着、横着拿的，下一次自动读会把画面转过来再读
+    const r = await NOCR.recognize({ image: await blobB64(img), rotation: 0, barcodes: true }); const H = r.h || 1;
+    // 条码：对得上图库就直接用
+    for (const raw of r.barcodes || []) { const k = norm(raw), it = (BCM[k] ? scExact(BCM[k]) : null) || scExact(raw) || prefixItem(raw); if (it) return { hit: [String(E(it).code)], seen: raw }; }
+    const lines = (r.lines || []).slice().sort((a, b) => Math.abs((a.y || 0) + (a.h || 0) / 2 - H / 2) - Math.abs((b.y || 0) + (b.h || 0) / 2 - H / 2)); // 离框中间近的行先认
+    const seen = lines.map((l) => l.text).join(' ').slice(0, 48);
+    for (const l of lines) { const ws = String(l.text || '').split(/\s+/).filter(Boolean).map((t, i) => ({ text: t, x: (l.x || 0) + i * 10, y: l.y || 0, h: l.h || 10, w: 10 })); const hit = catMatch(ws); if (hit.length) return { hit, seen }; }
+    return { hit: [], seen, words: lines.flatMap((l) => String(l.text || '').split(/\s+/).filter(Boolean)) };
   }
   // App 里：ML Kit 第一次用要准备（有的手机还要下载识别模型），打开 App 就先空跑一次，扫的时候就快了
   if (NOCR) setTimeout(() => { try { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d').fillRect(0, 0, 64, 32); NOCR.recognize({ image: c.toDataURL('image/jpeg').split(',')[1], rotation: 0, barcodes: false }).catch(() => {}); } catch (e) {} }, 1500);
@@ -6041,19 +6037,28 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       return null;
     }
   }
-  async function readCodes(img, signal) {
-    // App 里：手机自带的 ML Kit 和网页的快读一起读，谁先对上图库就用谁（正着拿网页快读更快；倒着、斜着 ML Kit 能认）
-    if (NOCR) {
-      const quick = (sample && sample.local && window.__ppLine) ? window.__ppLine(img).then((rows) => { const ws = rows.flat(); return { hit: catMatch(ws), seen: ws.map((w) => w.text).join(' ').slice(0, 48) }; }).catch(() => null) : Promise.resolve(null);
-      const nat = nativeRead(img).catch(() => null);
-      const R = await new Promise((res) => { let n = 0; const one = (x) => { if (x && x.hit && x.hit.length) res(x); else if (++n === 2) res(null); }; quick.then(one); nat.then(one); });
-      if (R) { OCR_SEEN = R.seen || ''; OCR_CODE = ''; OCR_NEAR = []; return R.hit; }
-      const N = await nat;
-      if (N && N.words && N.words.length) { const cc = N.words.filter((c) => /[A-Za-z]/.test(c) && (c.match(/\d/g) || []).length >= 2 && norm(c).length >= 5); OCR_SEEN = N.seen; OCR_CODE = cc[0] || ''; OCR_NEAR = OCR_CODE ? codeResolve([OCR_CODE]).cands.slice(0, 12) : []; }
-      if (!GEM.scanOk || !gemApi() || gemCool()) return [];
-    }
+  async function readCodes(img, signal) { return NOCR ? appCodes(img, signal) : webCodes(img, signal); }
+  // App 里：网站那一整套（快读 → 仔细读 + Google）一步不少照样跑，手机自带的 ML Kit 同时也读；谁先对上图库就用谁。
+  // 所以 App 至少跟网站一样快、一样准；吊牌倒着、斜着、网站读不出的，ML Kit 还能多认一些
+  async function appCodes(img, signal) {
+    const ctl = new AbortController(), stop = () => { try { ctl.abort(); } catch (e) {} };
+    if (signal) { if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true }); }
+    const nat = nativeRead(img).catch(() => null);
+    const web = webCodes(img, ctl.signal).then((cs) => ({ cs, seen: OCR_SEEN, code: OCR_CODE, near: OCR_NEAR }), (err) => ({ cs: [], err }));
+    const R = await new Promise((res) => { let n = 0; const miss = () => { if (++n === 2) res(null); };
+      nat.then((x) => { if (x && x.hit && x.hit.length) res({ n: x }); else miss(); });
+      web.then((w) => { if (w.cs && w.cs.length) res({ w }); else miss(); }); });
+    if (R && R.n) { stop(); OCR_SEEN = R.n.seen || ''; OCR_CODE = ''; OCR_NEAR = []; return R.n.hit; } // ML Kit 先对上：网站那边停下（不再白白问 Google）
+    if (R && R.w) { OCR_SEEN = R.w.seen; OCR_CODE = R.w.code; OCR_NEAR = R.w.near; return R.w.cs; }
+    const W = await web, N = await nat;
+    OCR_SEEN = W.seen || ''; OCR_CODE = W.code || ''; OCR_NEAR = W.near || [];
+    if (!OCR_CODE && N && N.words && N.words.length) { const cc = N.words.filter((c) => /[A-Za-z]/.test(c) && (c.match(/\d/g) || []).length >= 2 && norm(c).length >= 5); if (cc[0]) { OCR_CODE = cc[0]; OCR_NEAR = codeResolve([OCR_CODE]).cands.slice(0, 12); } if (!OCR_SEEN) OCR_SEEN = N.seen || ''; }
+    if (W.err && !OCR_SEEN) throw W.err;
+    return [];
+  }
+  async function webCodes(img, signal) {
     // 第一步：快读（不跑“找字”模型，直接认框里的一两行字，零点几秒）；对上图库就直接用，不用再仔细读、也不用问 Google
-    if (!NOCR && sample && sample.local && window.__ppLine) {
+    if (sample && sample.local && window.__ppLine) {
       try {
         const rows = await window.__ppLine(img), ws = rows.flat();
         const hit = catMatch(ws); // 只认整块字跟图库编码一模一样的（快读看漏了字就交给后面仔细读，不猜）
@@ -6258,7 +6263,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       A.busy = true; box.classList.add('busy');
       // 没读到就轮流换：正着读框里 → 倒过来 → 整个画面 → 横过来（左、右）→ 整个画面倒过来；吊牌倒着、横着拿也能读
       const [full, rot] = AIM_SEQ[A.fails % AIM_SEQ.length];
-      let hit = false; GEM.scanOk = NOCR ? A.fails >= 5 : A.fails === 0; try { hit = await o.read(await aimFrame(v, full ? null : box, rot)); } catch (e) {} GEM.scanOk = true;
+      let hit = false; GEM.scanOk = A.fails === 0; try { hit = await o.read(await aimFrame(v, full ? null : box, rot)); } catch (e) {} GEM.scanOk = true;
       A.busy = false; box.classList.remove('busy');
       if (hit) { A.lock = true; A.fails = 0; box.classList.remove('ready'); } else { A.fails++; A.next = Date.now() + (A.fails < AIM_SEQ.length ? 150 : A.fails < AIM_SEQ.length * 2 ? 400 : 2000); }
     };
