@@ -21,6 +21,9 @@ g = g.replace('    buildTypes {', sign, 1)
 g = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', g.split('buildTypes {',1)[1], count=1).join([g.split('buildTypes {',1)[0] + 'buildTypes {', '']) if False else g
 bt = g.index('buildTypes {'); rel = g.index('release {', bt)
 g = g[:rel + len('release {')] + '\n            signingConfig signingConfigs.release' + g[rel + len('release {'):]
+# 只打包手机、平板常用的两种处理器（ARM 64 位和 32 位），安装包小一半
+dc = g.index('defaultConfig {')
+g = g[:dc + len('defaultConfig {')] + '\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }' + g[dc + len('defaultConfig {'):]
 dep = g.index('dependencies {')
 g = g[:dep + len('dependencies {')] + '''
     implementation "com.google.mlkit:text-recognition:16.0.1"
