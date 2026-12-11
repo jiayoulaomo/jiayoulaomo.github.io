@@ -6001,16 +6001,31 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   // App 里：ML Kit 第一次用要准备（有的手机还要下载识别模型），打开 App 就先空跑一次，扫的时候就快了
   if (NOCR) setTimeout(() => { try { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d').fillRect(0, 0, 64, 32); NOCR.recognize({ image: c.toDataURL('image/jpeg').split(',')[1], rotation: 0, barcodes: false }).catch(() => {}); } catch (e) {} }, 1500);
-  // 网站上的“下载安卓 App”：登录后、用安卓手机浏览器打开时才出现（App 里不出现）
+  // 网站上的“下载安卓 App”：登录后、用安卓手机浏览器打开时才出现
+  // App 里（包括连不上手机功能的旧版 App：安卓 App 内核的标识里有“; wv)”）同一个位置变成“App 更新”：看现在是哪一版，有新版就点更新
+  const IN_APP = NATIVE || /; wv\)/.test(navigator.userAgent);
   let apkVer = null;
   async function apkUI() {
-    const b = $('apkbtn'); if (!b) return; const show = !NATIVE && /Android/i.test(navigator.userAgent) && !!db && !!ME && ME !== 'noid';
+    const b = $('apkbtn'); if (!b) return; const show = IN_APP || (/Android/i.test(navigator.userAgent) && !!db && !!ME && ME !== 'noid');
     if (!show) { b.hidden = true; return; }
+    if (IN_APP) { b.textContent = '📱 App 更新'; b.hidden = false; return; }
     if (apkVer === null) { try { const r = await fetch('app/version.json', { cache: 'no-store' }); apkVer = r.ok ? await r.json() : false; } catch (e) { apkVer = false; } }
     b.hidden = !apkVer;
   }
   setTimeout(() => { try { apkUI(); } catch (e) {} }, 3000);
-  $('apkbtn').addEventListener('click', () => { const a = document.createElement('a'); a.href = 'app/jiayoulaomo.apk?v=' + ((apkVer && apkVer.code) || ''); a.download = 'jiayoulaomo.apk'; document.body.appendChild(a); a.click(); a.remove(); });
+  // 安装包放在另一个网址（GitHub 原文件）：App 遇到别的网址会交给手机浏览器打开，浏览器把安装包下载下来，点一下就能装
+  const apkGet = (code) => { location.href = 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/jiayoulaomo.apk?v=' + (code || Date.now()); };
+  async function appUpdPanel() {
+    let v = null, me = null; gunToast('正在查新版…');
+    try { v = await fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()); } catch (e) {}
+    try { if (NOCR) me = await NOCR.info(); } catch (e) {}
+    const mine = me && me.code ? `现在是 ${me.version || '1.0.' + me.code}` : '现在的版本查不到（这个 App 没连上手机自带的功能，扫描也用不上手机的 ML Kit，建议更新）';
+    if (!v) { gunToast(`${mine}。连不上网站，查不到新版，联网后再点一次。`, true); return; }
+    const newer = !me || !me.code || Number(v.code) > Number(me.code);
+    gunToast(newer ? `${mine}，最新是 ${v.name}。点“更新”用手机浏览器下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）` : `${mine}，已经是最新版了。`, false, newer ? [['更新', () => apkGet(v.code)], ['以后再说', () => {}]] : null);
+    if (newer) clearTimeout(gunTT);
+  }
+  $('apkbtn').addEventListener('click', () => { if (IN_APP) { appUpdPanel(); return; } const a = document.createElement('a'); a.href = 'app/jiayoulaomo.apk?v=' + ((apkVer && apkVer.code) || ''); a.download = 'jiayoulaomo.apk'; document.body.appendChild(a); a.click(); a.remove(); });
   // App 里：网站上有更新的安装包时提醒一次
   // 安装包放在另一个网址（GitHub 原文件）：App 遇到别的网址会交给手机浏览器打开，浏览器把新安装包下载下来，点一下就能装（旧版 App 也行）
   // 提醒一直留着，点“更新”或“以后再说”才关；每次打开 App 都会检查
@@ -6018,7 +6033,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   let updAt = 0;
   async function appUpdCheck() {
     if (Date.now() - updAt < 600e3) return; updAt = Date.now();
-    try { const [me, v] = await Promise.all([NOCR.info(), fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json())]); if (v && me && Number(me.code) < 10 && Number(v.code) > Number(me.code)) { gunToast(`有新版 App（${v.name}），点“更新”下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）`, false, [['更新', () => { location.href = 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/jiayoulaomo.apk?v=' + v.code; }], ['以后再说', () => {}]]); clearTimeout(gunTT); } } catch (e) { updAt = 0; }
+    try { const [me, v] = await Promise.all([NOCR.info(), fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json())]); if (v && me && Number(me.code) < 10 && Number(v.code) > Number(me.code)) { gunToast(`有新版 App（${v.name}），点“更新”下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）`, false, [['更新', () => apkGet(v.code)], ['以后再说', () => {}]]); clearTimeout(gunTT); } } catch (e) { updAt = 0; }
   }
   if (NATIVE && NOCR) { setTimeout(appUpdCheck, 4000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(appUpdCheck, 1500); }); }
   // App 里手机的返回键：先关掉最上面打开的页面/弹窗（跟点它的“返回”“×”一样）；什么都没开时交回 App（再按一次退出）
