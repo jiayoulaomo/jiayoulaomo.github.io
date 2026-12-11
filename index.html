@@ -6021,6 +6021,19 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     try { const [me, v] = await Promise.all([NOCR.info(), fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json())]); if (v && me && Number(v.code) > Number(me.code)) { gunToast(`有新版 App（${v.name}），点“更新”下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）`, false, [['更新', () => { location.href = 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/jiayoulaomo.apk?v=' + v.code; }], ['以后再说', () => {}]]); clearTimeout(gunTT); } } catch (e) { updAt = 0; }
   }
   if (NATIVE && NOCR) { setTimeout(appUpdCheck, 4000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(appUpdCheck, 1500); }); }
+  // App 里手机的返回键：先关掉最上面打开的页面/弹窗（跟点它的“返回”“×”一样）；什么都没开时交回 App（再按一次退出）
+  const BACK_IDS = ['scpvx', 'scx', 'scwx', 'lbx', 'hcx', 'tagno', 'pclose', 'fback', 'oback', 'back'];
+  window.__jylBack = () => {
+    try {
+      if (!$('menu').hidden) { setMenu(false); return true; }
+      const seen = new Set(), list = [];
+      for (const b of document.querySelectorAll('button[id$="back"], ' + BACK_IDS.map((i) => '#' + i).join(','))) if (!seen.has(b)) { seen.add(b); list.push(b); }
+      const vis = list.filter((b) => !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
+      if (!vis.length) return false;
+      const top = vis.filter((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false; const e = document.elementFromPoint(x, y); return !!e && (e === b || b.contains(e)); });
+      (top.length ? top[top.length - 1] : vis[vis.length - 1]).click(); return true;
+    } catch (e) { return false; }
+  };
   // ---- Google 模型（老板在 Supabase 后台接的 hand）：扫描、手写单都先用它；免费次数用完先用手机，过一会儿自动换回来 ----
   const GEM = { until: Number(localStorage.getItem('gemUntil')) || 0, fails: Number(localStorage.getItem('gemFails')) || 0, off: false, scanOk: true, why: '' };
   // 没用上 Google 的原因，说给人听
