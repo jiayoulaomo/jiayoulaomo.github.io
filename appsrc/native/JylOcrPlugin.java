@@ -96,4 +96,50 @@ public class JylOcrPlugin extends Plugin {
     }
     call.resolve(o);
   }
+
+  // 网页在 App 里下载不了文件：把文件交给这里，存进手机的“下载/家有老墨”文件夹（图片存进相册“家有老墨”）；太旧的安卓（9 以下）弹出分享，让人自己选存哪里
+  @PluginMethod
+  public void saveFile(PluginCall call) {
+    String name = call.getString("name", "file");
+    String mime = call.getString("mime", "application/octet-stream");
+    String b64 = call.getString("data");
+    if (b64 == null) { call.reject("no data"); return; }
+    int comma = b64.indexOf(',');
+    if (comma >= 0) b64 = b64.substring(comma + 1);
+    if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
+    int semi = mime.indexOf(';'); if (semi >= 0) mime = mime.substring(0, semi).trim();
+    name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+    byte[] bytes;
+    try { bytes = Base64.decode(b64, Base64.DEFAULT); } catch (Exception e) { call.reject("bad data"); return; }
+    final boolean isImg = mime.startsWith("image/");
+    try {
+      JSObject res = new JSObject();
+      if (android.os.Build.VERSION.SDK_INT >= 29) {
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+        v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+        v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, (isImg ? android.os.Environment.DIRECTORY_PICTURES : android.os.Environment.DIRECTORY_DOWNLOADS) + "/家有老墨");
+        v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+        android.content.ContentResolver cr = getContext().getContentResolver();
+        android.net.Uri col = isImg ? android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY) : android.provider.MediaStore.Downloads.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        android.net.Uri uri = cr.insert(col, v);
+        if (uri == null) { call.reject("save failed"); return; }
+        try (java.io.OutputStream os = cr.openOutputStream(uri)) { os.write(bytes); }
+        v.clear(); v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0); cr.update(uri, v, null, null);
+        final String where = isImg ? "相册的“家有老墨”" : "“下载/家有老墨”文件夹";
+        getActivity().runOnUiThread(() -> android.widget.Toast.makeText(getContext(), "存好了：" + where + "里的 " + call.getString("name", "file"), android.widget.Toast.LENGTH_LONG).show());
+        res.put("where", isImg ? "pictures" : "downloads");
+      } else {
+        java.io.File dir = new java.io.File(getContext().getCacheDir(), "out"); dir.mkdirs();
+        java.io.File f = new java.io.File(dir, name);
+        try (java.io.FileOutputStream os = new java.io.FileOutputStream(f)) { os.write(bytes); }
+        android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+        android.content.Intent s = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        s.setType(mime); s.putExtra(android.content.Intent.EXTRA_STREAM, uri); s.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        getActivity().startActivity(android.content.Intent.createChooser(s, "存到哪里"));
+        res.put("where", "share");
+      }
+      call.resolve(res);
+    } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+  }
 }

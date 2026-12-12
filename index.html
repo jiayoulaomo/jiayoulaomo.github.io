@@ -1463,7 +1463,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <script>window.APP_NS = "shop";</script>
 <script src="ocr.js?v=1"></script>
 <script src="vis.js?v=1"></script>
-<script src="supa.js?v=1"></script>
+<script src="supa.js?v=2"></script>
 <script>
 (function () {
   document.body.classList.add('ro'); // 先当成只能看，确认有权限后再打开
@@ -2046,6 +2046,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       const c = e && e.code;
       if (c === 'declined') imgMsg('取消了。');
       else if (c === 'rate_limited') imgMsg('点太快了，稍等一下再点。', true);
+      else if (c === 'oldapp') imgMsg('这个版本的 App 存不了图片，在“设置 → App 更新”里更新后就能存；现在可以用“复制图片”。', true);
       else if (c === 'host_unavailable') imgMsg('这个 App 里存不了文件，请用“复制图片”，或者在浏览器里打开这个页面再下载。', true);
       else imgMsg('这里下载不了，请用“复制图片”。', true);
     }
@@ -4106,7 +4107,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   function markBak() { try { localStorage.setItem('bak_at', new Date().toISOString()); } catch (e) {} bakLabel(); bakLast(); }
   function bakLast() { const n = bakAgo(); $('baklast').textContent = n === null ? '还没备份过。' : n === 0 ? '今天备份过。' : `上次备份：${n} 天前。`; }
-  async function saveFile(name, blob) { const dl = window.claude && (await window.claude.use('downloads')); if (!dl) throw new Error('nodl'); await dl.save({ filename: name, data: blob }); }
+  async function saveFile(name, blob) { const dl = window.claude && (await window.claude.use('downloads')); if (!dl) throw new Error('nodl'); try { await dl.save({ filename: name, data: blob }); } catch (e) { if (e && e.message === 'oldapp') gunToast('这个版本的 App 存不了文件，在“设置 → App 更新”里更新后就能存', true); throw e; } }
   function openBak() { BPLAN = null; $('bakplan').textContent = ''; bStat(''); bakLast(); $('bakp').hidden = false; document.body.style.overflow = 'hidden'; }
   function closeBak() { $('bakp').hidden = true; if ($('sheet').hidden && $('rec').hidden && $('finder').hidden && $('accp').hidden) document.body.style.overflow = ''; }
   $('bakbtn').addEventListener('click', openBak);
@@ -6004,6 +6005,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // ---- 安卓 App 里：用手机自带的 Google ML Kit 认字（快，倒着、斜着都能读）；网页里用不到 ----
   const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let NOCR = null; try { if (NATIVE && window.Capacitor.registerPlugin) NOCR = window.Capacitor.registerPlugin('JylOcr'); } catch (e) {}
+  window.__jylNative = NOCR; // supa.js 下载文件时用（App 里交给手机存）
   async function blobB64(b) { return await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(b); }); }
   async function nativeRead(img) { // 只读一遍；倒着、横着拿的，下一次自动读会把画面转过来再读
     const r = await NOCR.recognize({ image: await blobB64(img), rotation: 0, barcodes: true }); const H = r.h || 1;
@@ -6019,6 +6021,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   // 网站上的“下载安卓 App”：登录后、用安卓手机浏览器打开时才出现
   // App 里（包括连不上手机功能的旧版 App：安卓 App 内核的标识里有“; wv)”）同一个位置变成“App 更新”：看现在是哪一版，有新版就点更新
   const IN_APP = NATIVE || /; wv\)/.test(navigator.userAgent);
+  window.__jylInApp = IN_APP; // App 里网页自己下载不了文件
   let apkVer = null;
   async function apkUI() {
     const b = $('apkbtn'); if (!b) return; const show = IN_APP || (/Android/i.test(navigator.userAgent) && !!db && !!ME && ME !== 'noid');

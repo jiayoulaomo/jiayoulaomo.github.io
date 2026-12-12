@@ -274,6 +274,14 @@
   const DOWNLOADS = {
     async save({ filename, data }) {
       const blob = data instanceof Blob ? data : new Blob([typeof data === 'string' ? data : JSON.stringify(data)], { type: 'application/octet-stream' });
+      // 安卓 App 里网页下载不了文件（点了没反应），交给 App 存进手机的“下载”文件夹（图片存进相册）
+      const N = window.__jylNative;
+      if (N) {
+        const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(blob); });
+        try { return await N.saveFile({ name: filename || 'file', mime: blob.type || 'application/octet-stream', data: b64 }); }
+        catch (e) { const t = String((e && (e.code || e.message)) || e); const x = new Error(/UNIMPLEMENTED|not implemented/i.test(t) ? 'oldapp' : t); x.code = x.message; throw x; }
+      }
+      if (window.__jylInApp) { const x = new Error('oldapp'); x.code = 'oldapp'; throw x; }
       const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = filename || 'file'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 30000);
     },
