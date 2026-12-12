@@ -1,6 +1,6 @@
 // 家有老墨 · 手写单识别（Supabase Edge Function，名字：hand）
 // 用 Google Gemini 读手写单（mode 不填）、读吊牌上的编码（mode: 'code'）。Gemini 的 key 存在 Supabase 的 Secrets 里（名字 GEMINI_API_KEY），网页上看不到。
-// 只有网站里登录了、在人员名单里的人能用。
+// 只有网站里登录了、老板给过至少一个权限的人能用。
 const KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 let CORS: Record<string, string> = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Max-Age': '86400' };
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, 'content-type': 'application/json' } });
