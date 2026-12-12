@@ -1478,6 +1478,10 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const $ = (id) => document.getElementById(id);
   document.body.classList.add('emp');
   let SPR = [], BASE = [], ITEMS = [], BYID = new Map(), EDITS = new Map(), UPL = new Map(), shown = 0, list = [], filter = 'all', cur = null;
+  // 先等云端的修改（edits）和新上传（items）到了再画列表，免得先闪一下旧目录（旧价格、内部备注）；连不上的话 4 秒后照旧显示原始目录
+  let READY = false, readyT = null; const READY_WAIT = new Set(['edits', 'items']);
+  function goReady() { if (READY) return; READY = true; clearTimeout(readyT); chips(); run(); }
+  function markReady(k) { READY_WAIT.delete(k); if (!READY_WAIT.size) goReady(); }
   let db = null, assets = null, canWrite = true, busy = false, uploading = false, pendingOpen = null, dirty = false;
   let PERMS = new Set(); // 老板给这个人勾的权限
   const P = (k) => !!db && (IS_OWNER || PERMS.has(k));
@@ -1659,6 +1663,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     b.addEventListener('pointerdown', (ev) => ev.preventDefault());
     b.addEventListener('click', () => { inp.inputMode = inp.inputMode === 'numeric' ? 'text' : 'numeric'; kbLab(b, inp); inp.blur(); setTimeout(() => inp.focus(), 60); }); }
   function run(keepScroll) {
+    if (!READY) return;
     const raw = $('q').value.trim(); const q = norm(raw.replace(/9999/g, '')); const ql = raw.toLowerCase();
     const fn = FILTERS.find((f) => f[0] === filter)[2];
     const y = window.scrollY, want = keepScroll ? Math.max(shown, PAGE) : PAGE;
@@ -1722,6 +1727,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   $('catSel').addEventListener('change', (ev) => { catF = ev.target.value; chips(); run(); });
   function chips() {
+    if (!READY) return;
     cats();
     calcDiff(); brands(); meta();
     const box = $('chips'); box.textContent = '';
@@ -2862,14 +2868,14 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   })();
 
   function connect() {
-    if (!window.claude || !window.claude.use) { $('sync').textContent = '只能查看：这里打开时不能保存修改。'; return; }
+    if (!window.claude || !window.claude.use) { $('sync').textContent = '只能查看：这里打开时不能保存修改。'; goReady(); return; }
     window.claude.use('downloads').then((dl) => { downloads = dl; }).catch(() => {});
     Promise.all([window.claude.use('db'), window.claude.use('user'), window.claude.use('assets'), window.claude.use('sample')]).then(async ([d, u, a, sm]) => {
       assets = a; userNs = u;
       if (sm) { try { const lim = await sm.limits(); if (lim && lim.images) { sample = sm; aiMax = Math.max(1, Math.min(4, lim.images.maxCount || 1)); } else sampleWhy = '这个账号能用 Claude，但这里不能发图片给它。'; } catch (e) { sample = null; sampleWhy = '查不到 Claude 的状态，刷新页面再试。'; } }
       else { sampleWhy = '这个账号不在店主的 Claude 组织里，按 Claude 的规定，网页里的 Claude 识图对它不开放（网页这边改不了）。'; sampleNo = true; }
       allowUI();
-      if (!d) { $('sync').textContent = '登录后能看到最新的价格和新款。'; if (BLEDGER) window.__aStat('要用有账本权限的账号登录才能看（右上角“登录”）。', true); if (cur) fillDetail(cur); return; }
+      if (!d) { goReady(); $('sync').textContent = '登录后能看到最新的价格和新款。'; if (BLEDGER) window.__aStat('要用有账本权限的账号登录才能看（右上角“登录”）。', true); if (cur) fillDetail(cur); return; }
       db = d;
       IS_OWNER = u ? await u.isOwner() : false;
       try { PERMS = new Set(u && u.perms ? await u.perms() : []); } catch (e) { PERMS = new Set(); }
@@ -2900,8 +2906,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
         if (!snap.metadata.fromCache) { first = false; clearTimeout(timer); }
         const n = EDITS.size;
         if (!uploading && ($('sync').textContent.startsWith('暂时连不上') || $('sync').textContent.startsWith((window.__tr ? window.__tr('暂时连不上') : '暂时连不上')))) $('sync').textContent = '';
-        rebuild(); chips(); run(true); if (cur) { if (gone(cur)) location.hash = ''; else fillDetail(cur); }
-      }, () => { clearTimeout(timer); $('sync').textContent = '保存的修改连接断开了，请刷新页面。'; });
+        rebuild(); markReady('edits'); chips(); run(true); if (cur) { if (gone(cur)) location.hash = ''; else fillDetail(cur); }
+      }, () => { clearTimeout(timer); markReady('edits'); $('sync').textContent = '保存的修改连接断开了，请刷新页面。'; });
       if (BSHOP && IS_OWNER) watchInbox();
       if (BLEDGER && IS_OWNER) { watchSkip(); watchCfix(); db.collection('pfix').onSnapshot((snap) => { PFIX = new Map(); for (const doc of snap.docs) if (doc.exists) PFIX.set(doc.id, doc.data()); if (!$('accp').hidden && accTab === 'items') renderTbl(); }, () => {}); }
       if (SEECOST) db.collection('cost').onSnapshot((snap) => {
@@ -2931,11 +2937,11 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       }, () => {});
       db.collection('items').onSnapshot((snap) => {
         UPL = new Map(); for (const doc of snap.docs) if (doc.exists) UPL.set(doc.id, doc.data());
-        rebuild(); chips(); run(true);
+        rebuild(); markReady('items'); chips(); run(true);
         if (pendingOpen && BYID.get(pendingOpen)) { location.hash = pendingOpen; pendingOpen = null; }
         else if (cur) { const it = BYID.get(cur.id); if (it && !gone(it)) { cur = it; fillDetail(it); } else location.hash = ''; }
         else route();
-      }, () => {});
+      }, () => { markReady('items'); });
       if (cur) fillDetail(cur);
     });
   }
@@ -7620,7 +7626,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
 
   fetch('data.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
     SPR = d.sprites; BASE = d.items; ITEMS = BASE.slice(); for (const x of BASE) BYID.set(x.id, x);
-    chips(); run(); route(); connect();
+    readyT = setTimeout(goReady, 4000); route(); connect();
     fetch('tags.json').then((r) => (r.ok ? r.json() : {})).then((t) => { DESC = new Map(Object.entries(t || {})); chips(); run(true); if (cur) fillDetail(cur); }).catch(() => {});
   }).catch(() => { $('loading').textContent = '目录没有载入成功，请刷新页面再试一次。'; });
 })();
