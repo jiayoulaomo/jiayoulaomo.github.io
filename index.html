@@ -957,6 +957,8 @@ body { background: var(--bg); }
 h1 { font: 900 22px/1.1 var(--font-body); letter-spacing: -.01em; color: var(--fg); }
 h1::before { display: none !important; }
 h1 #htitle::after { content: "."; color: var(--brand); }
+/* 首页不显示“家有老墨”这几个字（账本页还显示“家有老墨 · 账本”） */
+.head .ttl h1:not(.keep) { display: none; }
 #find, #menubtn, #qrtop { background: var(--soft); border: 0; border-radius: 12px; box-shadow: none; }
 #up { background: var(--brand); color: var(--brand-fg); border: 0; border-radius: 12px; box-shadow: none; }
 #langbtn, #acctbtn { border: 0 !important; background: var(--soft) !important; color: var(--fg) !important; border-radius: 12px !important; min-height: 40px !important; }
@@ -2959,7 +2961,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     $('apvbtn').hidden = !P('apv') || BLEDGER; if (BSHOP && IS_OWNER && db) watchCostQ();
     $('pplbtn').hidden = !(IS_OWNER && db) || BLEDGER; if (IS_OWNER && !BLEDGER) watchNick();
     document.body.classList.toggle('ledger', BLEDGER);
-    if (BLEDGER) { $('htitle').textContent = '家有老墨 · 账本'; document.title = '家有老墨 · 账本'; if ($('accp').hidden) openAccp(); else renderAcc(); if (!IS_OWNER) aStat('要被分享成编辑者才能看。', true); }
+    if (BLEDGER) { $('htitle').textContent = '家有老墨 · 账本'; $('htitle').parentNode.classList.add('keep'); document.title = '家有老墨 · 账本'; if ($('accp').hidden) openAccp(); else renderAcc(); if (!IS_OWNER) aStat('要被分享成编辑者才能看。', true); }
     $('ordbtn').hidden = !(P('ord') || P('ordok')); watchOH(); ohBtn(); try { watchShare(); } catch (e) {}
     roleBar(); $('menubtn').hidden = $('rolebar').hidden; try { apkUI(); } catch (e) {}
     $('qrtop').hidden = BLEDGER || !(RO() || $('rolebar').hidden); // 有菜单的人在菜单里点；没有菜单的（游客）在右上角点 chips(); run(true); if (cur) fillDetail(cur);
