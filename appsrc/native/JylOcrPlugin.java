@@ -100,6 +100,17 @@ public class JylOcrPlugin extends Plugin {
     call.resolve(o);
   }
 
+  // 用 Google 登录：Google 不让在 App 里面的网页登录，所以在手机自带的浏览器小窗里打开登录页，登好自动跳回 App（只开我们自己的 Supabase 登录地址）
+  @PluginMethod
+  public void openAuth(final PluginCall call) {
+    final android.net.Uri u = android.net.Uri.parse(call.getString("url", ""));
+    if (!"https".equals(u.getScheme()) || !"oezlbmkzmubhtmpncxqj.supabase.co".equals(u.getHost())) { call.reject("bad url"); return; }
+    getActivity().runOnUiThread(() -> {
+      try { new androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(getActivity(), u); call.resolve(); return; } catch (Exception e) {}
+      try { getActivity().startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, u)); call.resolve(); } catch (Exception e) { call.reject("no browser"); }
+    });
+  }
+
   // 网页在 App 里下载不了文件：把文件交给这里，存进手机的“下载/家有老墨”文件夹（图片存进相册“家有老墨”）；太旧的安卓（9 以下）弹出分享，让人自己选存哪里
   @PluginMethod
   public void saveFile(PluginCall call) {

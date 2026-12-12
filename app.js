@@ -1,6 +1,16 @@
 // 安装成 App、图片存在手机本地（离线也能看）
 (function () {
   if (!('serviceWorker' in navigator)) return;
+  // 1.0.14 及更早的 App：后台小帮手会挡住网页和手机自带功能的连接（扫描、查版本都会失灵），先拿掉，刷新一次就好；1.0.15 起 App 自己处理好了
+  const UA = navigator.userAgent;
+  if (/; wv\)/.test(UA) && !/JylApp\/\d+/.test(UA)) {
+    navigator.serviceWorker.getRegistrations().then(async (rs) => {
+      if (!rs.length) return;
+      await Promise.all(rs.map((r) => r.unregister()));
+      if (!sessionStorage.getItem('swoff')) { sessionStorage.setItem('swoff', '1'); location.reload(); }
+    }).catch(() => {});
+    return;
+  }
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async (reg) => {
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     // 图库原图：后台一张张存进手机（已经存过的跳过）

@@ -48,7 +48,8 @@ public class MainActivity extends BridgeActivity {
     if (isFinishing() || (upd != null && upd.isShowing())) return;
     final WebView wv = getBridge() != null ? getBridge().getWebView() : null;
     if (wv == null) { showUpdate(code, name, false); return; }
-    wv.evaluateJavascript("(function(){try{return window.APP_LANG||localStorage.getItem('lang')||'zh'}catch(e){return 'zh'}})()", v -> showUpdate(code, name, v != null && v.contains("es")));
+    // 网页有自己的更新页面（像手机系统更新那样，有更新说明）就交给网页；旧网页没有才用系统小框
+    wv.evaluateJavascript("(function(){try{if(typeof window.__jylUpd==='function'&&window.__jylUpd(" + code + "))return 'web';}catch(e){}try{return window.APP_LANG||localStorage.getItem('lang')||'zh'}catch(e){return 'zh'}})()", v -> { if (v != null && v.contains("web")) return; showUpdate(code, name, v != null && v.contains("es")); });
   }
 
   private void showUpdate(final int code, String name, boolean es) {
@@ -68,6 +69,18 @@ public class MainActivity extends BridgeActivity {
   public void onCreate(Bundle savedInstanceState) {
     registerPlugin(JylOcrPlugin.class); // 扫描认字（Google ML Kit）
     super.onCreate(savedInstanceState);
+    // 网站的后台小帮手（存图片、离线能看）拿网页时也要经过 App，不然网页连不上手机自带的功能（扫描、版本、下载、通知都会失灵）
+    if (Build.VERSION.SDK_INT >= 24) {
+      try {
+        android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(new android.webkit.ServiceWorkerClient() {
+          @Override
+          public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebResourceRequest request) {
+            try { return getBridge().getLocalServer().shouldInterceptRequest(request); } catch (Exception e) { return null; }
+          }
+        });
+      } catch (Exception e) {}
+    }
+    openLogin(getIntent());
     // 手机返回键：先让网页关掉最上面打开的页面/弹窗；什么都没开，再按一次才退出 App
     getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
       @Override
@@ -84,6 +97,27 @@ public class MainActivity extends BridgeActivity {
           });
       }
     });
+  }
+
+  // Google 登录好以后浏览器跳回来（mx.jiayoulaomo.app://login#…）：把登录结果交给网页
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    openLogin(intent);
+  }
+
+  private void openLogin(Intent it) {
+    if (it == null) return;
+    Uri d = it.getData();
+    if (d == null || !"mx.jiayoulaomo.app".equals(d.getScheme()) || !"login".equals(d.getHost())) return;
+    it.setData(null);
+    String to = d.getQueryParameter("to");
+    String page = to != null && to.matches("[A-Za-z0-9_-]+\\.html") ? to : "";
+    String frag = d.getEncodedFragment();
+    if (frag == null) { String q = d.getEncodedQuery(); frag = q != null && q.contains("error") ? q : ""; }
+    final String url = "https://jiayoulaomo.github.io/" + page + "?applogin=" + System.currentTimeMillis() + (frag.isEmpty() ? "" : "#" + frag);
+    final WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+    if (wv != null) wv.post(() -> wv.loadUrl(url));
   }
 
   private void askExit(boolean es) {

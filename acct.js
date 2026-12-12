@@ -17,6 +17,7 @@
 #acctp .in{max-width:560px;margin:0 auto;padding:16px;display:grid;gap:14px}
 #acctp .bar{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:1;background:var(--panel,#fff);padding:10px 16px;border-bottom:1px solid var(--line,#ddd)}
 #acctp .bar b{font-size:18px}
+#acctp,#acctp *{-webkit-tap-highlight-color:transparent}
 #acctp .card{background:var(--panel,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:14px;display:grid;gap:10px}
 #acctp label.f{display:grid;gap:4px;font-size:14px;color:var(--muted,#666)}
 #acctp .gbtn{width:100%;font-weight:700}#acctp .or{text-align:center;color:var(--muted,#666);font-size:13px;margin:12px 0 4px}#acctp input[type=email],#acctp input[type=password],#acctp input[type=text]{font:500 17px var(--font-body,system-ui);padding:10px 12px;border:1.5px solid var(--line,#ddd);border-radius:9px;background:var(--panel,#fff);color:var(--fg,#111)}
@@ -85,11 +86,10 @@
   // 用 Google 账号登录 / 注册（第一次用就是注册；名字用 Google 上的名字，以后可以改）
   function gBtn(say) {
     // 安卓 App 里 Google 不让登录（它不允许在 App 内嵌网页里登录）：提示用邮箱；用 Google 注册的人点“忘记密码”设一个密码就能登录
-    if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return el('div', 'msg', 'App 里不能用 Google 登录。以前用 Google 注册的，点上面“忘记密码？”给自己设一个密码，就能用邮箱登录。');
     const b = btn('用 Google 账号登录', 'gbtn', async () => {
       b.disabled = true; say('正在打开 Google…');
-      try { await A.api().signInGoogle(); }
-      catch (er) { b.disabled = false; say(/not enabled|provider/i.test(String(er && er.message)) ? 'Google 登录还没开通，先用邮箱登录。' : errText(er), true); }
+      try { if ((await A.api().signInGoogle()) === 'app') { b.disabled = false; say('在打开的页面里选你的 Google 账号，选好会自动回到 App。'); } }
+      catch (er) { b.disabled = false; say(er && er.code === 'needupdate' ? 'App 要更新到 1.0.15 或更新的版本才能用 Google 登录。现在可以先用邮箱登录。' : /not enabled|provider/i.test(String(er && er.message)) ? 'Google 登录还没开通，先用邮箱登录。' : errText(er), true); }
     });
     return b;
   }

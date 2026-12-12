@@ -31,6 +31,7 @@
   --two: #4a2d1c; --two-fg: #f3c2a3; --diff: #26381f; --diff-fg: #bfe0b2; --warn: #3d3518; --warn-fg: #ecd98f;
   --edit: #1f2f48; --edit-fg: #b4cdf3; --del: #2c2e31; --del-fg: #b5b5b5;
   --tag: #3a3420; --tag-fg: #f6eccd; color-scheme: dark }
+html { -webkit-tap-highlight-color: transparent; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
 .bar { background: var(--panel);
@@ -1036,6 +1037,22 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 .tbar input { min-width: 8em; }
 :lang(es) .tbar select { max-width: none; flex: 1 1 auto; }
 :lang(es) #ak { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* App 更新页面：像手机系统更新那样，有版本和更新说明 */
+.updb { max-width: 560px; padding-bottom: 12px; }
+.updhead { display: flex; gap: 14px; align-items: center; padding: 6px 2px 0; }
+.updhead img { width: 60px; height: 60px; border-radius: 16px; box-shadow: var(--shadow); }
+.updhead b { display: block; font-size: 20px; }
+.updhead span { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.updhead span em { font-style: normal; color: var(--fg); font-weight: 600; }
+.updnotes { background: var(--panel); border-radius: 16px; padding: 16px 18px 18px; box-shadow: var(--shadow); }
+.updnotes h3 { margin: 0; font-size: 17px; }
+.updnotes h4 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.updnotes ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.6; font-size: 15px; }
+.updsmall { margin: 0 4px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.updfoot { position: sticky; bottom: 0; max-width: 560px; margin: 0 auto; box-sizing: border-box; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); display: grid; gap: 4px; }
+.updgo { height: 50px; border: 0; border-radius: 14px; background: var(--brand); color: var(--brand-fg); font: 600 17px var(--font-body); cursor: pointer; }
+.updlater { height: 44px; border: 0; background: transparent; color: var(--muted); font: 500 15px var(--font-body); cursor: pointer; }
 </style>
 
 <div class="bar"><div class="bar-in">
@@ -1365,6 +1382,11 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="finder" id="ohp" hidden style="z-index:24">
 <div class="sheet-bar"><button class="btn" id="ohback" type="button">返回</button><span class="t">已开的单</span></div>
 <div class="finder-body"><div class="locpick" id="ohtabs"></div><div id="ohlist" style="display:grid;gap:10px"></div></div>
+</div>
+<div class="finder" id="updp" hidden style="z-index:45">
+<div class="sheet-bar"><button class="btn" id="updback" type="button">返回</button><span class="t" id="updt">App 更新</span></div>
+<div class="finder-body updb"><div class="updhead"><img src="icons/icon-192.png" alt=""><div><b>家有老墨</b><span id="updver"></span></div></div><div class="updnotes"><h3 id="updnh">更新说明</h3><div id="updlist"></div></div><p class="updsmall" id="updsmall"></p></div>
+<div class="updfoot"><button class="updgo" id="updgo" type="button">下载新版</button><button class="updlater" id="updlater" type="button">以后再说</button></div>
 </div>
 <div id="gunt" role="status" hidden></div>
 <div id="scw" hidden><button id="scwx" type="button" aria-label="关闭">✕</button><div class="scwcam" style="position:relative"><video id="scwv" autoplay playsinline muted></video><div class="scwaim"></div></div><div class="scwfoot"><div id="scwst" role="status"></div><div class="scwb"><button id="scwread" class="pri" type="button" hidden>读一下</button><button id="scwshot" class="pri" type="button" hidden>拍一张</button></div></div><div class="scwb2"><button id="scwallow" type="button" hidden style="flex:1 1 100%;height:34px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 13px var(--font-body)">允许 Claude 识图</button></div><div class="scwb2" id="scwb2"></div><input id="scwfile" type="file" accept="image/*" capture="environment" hidden></div>
@@ -6050,16 +6072,59 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   setTimeout(() => { try { apkUI(); } catch (e) {} }, 3000);
   // 安装包放在另一个网址（GitHub 原文件）：App 遇到别的网址会交给手机浏览器打开，浏览器把安装包下载下来，点一下就能装
   const apkGet = (code) => { location.href = 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/jiayoulaomo.apk?v=' + (code || Date.now()); };
-  async function appUpdPanel() {
-    let v = null, me = null; gunToast('正在查新版…');
-    try { v = await fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()); } catch (e) {}
-    try { if (NOCR) me = await NOCR.info(); } catch (e) {}
-    const mine = me && me.code ? `现在是 ${me.version || '1.0.' + me.code}` : '现在的版本查不到（这个 App 没连上手机自带的功能，扫描也用不上手机的 ML Kit，建议更新）';
-    if (!v) { gunToast(`${mine}。连不上网站，查不到新版，联网后再点一次。`, true); return; }
-    const newer = !me || !me.code || Number(v.code) > Number(me.code);
-    gunToast(newer ? `${mine}，最新是 ${v.name}。点“更新”用手机浏览器下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）` : `${mine}，已经是最新版了。`, false, newer ? [['更新', () => apkGet(v.code)], ['以后再说', () => {}]] : null);
-    if (newer) clearTimeout(gunTT);
+  // App 现在是哪一版：先看浏览器标识（1.0.15 起带“JylApp/版本号”），再问手机（等一会儿，手机功能有时晚一点才连上）
+  function jylNative() { try { const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) return (C.Plugins && C.Plugins.JylOcr) || (C.registerPlugin ? C.registerPlugin('JylOcr') : null); } catch (e) {} return null; }
+  async function myAppVer() {
+    const ua = /JylApp\/(\d+)/.exec(navigator.userAgent); if (ua) return { code: Number(ua[1]), version: '1.0.' + ua[1] };
+    for (let i = 0; i < 6; i++) {
+      if (!NOCR) { NOCR = jylNative(); if (NOCR) window.__jylNative = NOCR; }
+      if (NOCR) { try { const r = await Promise.race([NOCR.info(), new Promise((_, rej) => setTimeout(() => rej(new Error('t')), 1500))]); if (r && r.code) return r; } catch (e) {} }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return null;
   }
+  let updV = null, updBusy = false;
+  async function appUpdPanel(fromApp) {
+    if (updBusy) return; updBusy = true;
+    const es = window.APP_LANG === 'es';
+    try {
+      let v = null, notes = {};
+      if (!fromApp) gunToast(es ? 'Buscando versión nueva…' : '正在查新版…');
+      const [v0, n0, me] = await Promise.all([
+        fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+        fetch('app/notes.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
+        myAppVer()]);
+      v = v0; notes = n0 || {};
+      try { $('gunt').hidden = true; } catch (e) {}
+      if (!v) { gunToast(es ? 'No hay conexión. Conéctate a internet e inténtalo otra vez.' : '连不上网，查不到新版。联网后再点一次。', true); return; }
+      const newer = !me || !me.code || Number(v.code) > Number(me.code);
+      if (fromApp && !newer) return;
+      updV = v;
+      const mb = v.size ? Math.round(v.size / 1048576) : 32;
+      $('updt').textContent = es ? 'Actualizar la app' : 'App 更新';
+      $('updnh').textContent = es ? 'Novedades' : '更新说明';
+      const ver = $('updver'); ver.textContent = '';
+      const em = (t) => { const x = document.createElement('em'); x.textContent = t; return x; };
+      if (!newer) { ver.append(es ? 'Versión ' : '现在是 ', em(me.version || '1.0.' + me.code), es ? ' · ya es la más reciente' : '，已经是最新版'); }
+      else if (me && me.code) { ver.append(es ? 'Tienes ' : '现在 ', em(me.version || '1.0.' + me.code), es ? ' → nueva ' : ' → 新版 ', em(v.name), ` · ${mb} MB`); }
+      else { ver.append(es ? 'Versión nueva ' : '新版 ', em(v.name), ` · ${mb} MB`); }
+      // 更新说明：比现在新的每一版；不知道现在是哪版就列最近三版；已经最新就列这一版
+      const all = Object.keys(notes).map(Number).filter((n) => n <= Number(v.code)).sort((a, b) => b - a);
+      const pick = !newer ? all.filter((n) => n === Number(me.code)) : me && me.code ? all.filter((n) => n > Number(me.code)) : all.slice(0, 3);
+      const box = $('updlist'); box.textContent = '';
+      for (const n of pick) { const lines = (notes[n] && (notes[n][es ? 'es' : 'zh'] || notes[n].zh)) || []; if (!lines.length) continue; const h = document.createElement('h4'); h.textContent = '1.0.' + n; const ul = document.createElement('ul'); for (const t of lines) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); } box.append(h, ul); }
+      if (!box.childNodes.length) { const p = document.createElement('p'); p.style.margin = '8px 0 0'; p.textContent = es ? 'Mejoras y correcciones.' : '一些改进和修正。'; box.appendChild(p); }
+      $('updsmall').textContent = !newer ? '' : es ? 'Toca «Descargar». Cuando termine, abre el archivo para instalar. Se instala encima de la anterior y no se pierde nada.' : '点“下载新版”，手机浏览器会下载安装包。下载完点一下就能装，会直接覆盖旧版，数据不会丢。';
+      $('updgo').hidden = !newer; $('updgo').textContent = es ? 'Descargar versión nueva' : '下载新版';
+      $('updlater').textContent = newer ? (es ? 'Después' : '以后再说') : (es ? 'Cerrar' : '关闭');
+      $('updp').hidden = false; $('updp').scrollTop = 0;
+    } finally { updBusy = false; }
+  }
+  const updClose = () => { $('updp').hidden = true; };
+  $('updback').addEventListener('click', updClose); $('updlater').addEventListener('click', updClose);
+  $('updgo').addEventListener('click', () => { updClose(); apkGet(updV && updV.code); });
+  // App（1.0.15 起）发现新版时交给网页打开这个页面
+  window.__jylUpd = () => { setTimeout(() => appUpdPanel(true), 0); return true; };
   // ---- 通知（App 关着也提醒老板 / 有审批权限的人：别人新上传的图等确认、待审批有新的、有人申请删除）----
   // 手机每隔大约 15 分钟问一次数据库“现在有几条”（notify.sql），比上次多了就弹通知
   let notiOn = null; // null：还不知道 / 'old'：旧版 App 没这个功能
@@ -6097,7 +6162,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   let updAt = 0;
   async function appUpdCheck() {
     if (Date.now() - updAt < 600e3) return; updAt = Date.now();
-    try { const [me, v] = await Promise.all([NOCR.info(), fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json())]); if (v && me && Number(me.code) < 10 && Number(v.code) > Number(me.code)) { gunToast(`有新版 App（${v.name}），点“更新”下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）`, false, [['更新', () => apkGet(v.code)], ['以后再说', () => {}]]); clearTimeout(gunTT); } } catch (e) { updAt = 0; }
+    try { const [me, v] = await Promise.all([NOCR.info(), fetch('app/version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json())]); if (v && me && Number(me.code) < 10 && Number(v.code) > Number(me.code)) appUpdPanel(true); } catch (e) { updAt = 0; }
   }
   if (NATIVE && NOCR) { setTimeout(appUpdCheck, 4000); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(appUpdCheck, 1500); }); }
   // App 里手机的返回键：先关掉最上面打开的页面/弹窗（跟点它的“返回”“×”一样）；什么都没开时交回 App（再按一次退出）

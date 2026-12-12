@@ -49,7 +49,16 @@
       async upload(name, blob) { chk(await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'application/octet-stream', cacheControl: '31536000', upsert: false })); },
       async removeAsset(name) { try { await sb.storage.from('assets').remove([name]); } catch (e) {} },
       async signIn(email, pw) { chk(await sb.auth.signInWithPassword({ email, password: pw })); },
-      async signInGoogle() { chk(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } })); },
+      async signInGoogle() {
+        // 安卓 App 里：Google 不让在 App 里面的网页登录，交给手机浏览器的小窗，登好自动跳回 App（1.0.15 起）
+        const C = window.Capacitor, P = C && C.isNativePlatform && C.isNativePlatform() ? (C.Plugins && C.Plugins.JylOcr) || window.__jylNative : null;
+        if (P) {
+          const d = chk(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'mx.jiayoulaomo.app://login', skipBrowserRedirect: true } }));
+          try { await P.openAuth({ url: d.url }); } catch (e) { const x = new Error('needupdate'); x.code = 'needupdate'; throw x; }
+          return 'app';
+        }
+        chk(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }));
+      },
       async signUp(email, pw, name) { return chk(await sb.auth.signUp({ email, password: pw, options: { data: { name } } })); },
       async verify(email, token, type) { return chk(await sb.auth.verifyOtp({ email, token, type })); },
       async resend(email) { chk(await sb.auth.resend({ type: 'signup', email })); },

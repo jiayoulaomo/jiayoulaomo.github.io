@@ -5,6 +5,7 @@ body{margin:0;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC","Noto San
 .box{background:#fff;border-radius:14px;box-shadow:0 2px 16px rgba(0,0,0,.08);padding:28px 24px;width:min(340px,88vw)}
 h1{font-size:20px;margin:0 0 6px}p{color:#676c73;margin:0 0 16px;line-height:1.5}
 input{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:1px solid #d5d7db;border-radius:9px;margin:0 0 10px}
+html{-webkit-tap-highlight-color:transparent}
 button{width:100%;font:inherit;font-weight:600;padding:11px;border:0;border-radius:9px;background:#0f6656;color:#fff;margin:0 0 10px;cursor:pointer}
 button.g{background:#fff;color:#1d2024;border:1px solid #d5d7db}button:disabled{opacity:.6}
 #st{min-height:1.4em;color:#b3261e;font-size:13px;margin:0}
@@ -45,7 +46,13 @@ button.g{background:#fff;color:#1d2024;border:1px solid #d5d7db}button:disabled{
       try { const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value }); if (error) throw error; location.reload(); }
       catch (x) { err('邮箱或密码不对，请再试。'); $('go').disabled = false; }
     };
-    $('gg').onclick = () => { sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); };
+    $('gg').onclick = async () => {
+      const N = window.Capacitor, P = N && N.isNativePlatform && N.isNativePlatform() && N.Plugins ? N.Plugins.JylOcr : null;
+      if (!P) { sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); return; }
+      err('');
+      try { const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'mx.jiayoulaomo.app://login?to=ledger.html', skipBrowserRedirect: true } }); if (r.error) throw r.error; await P.openAuth({ url: r.data.url }); say('在打开的页面里选你的 Google 账号，选好会自动回到 App。'); }
+      catch (x) { err('App 要更新到 1.0.15 或更新的版本才能用 Google 登录。现在可以先用邮箱登录。'); }
+    };
   }
 
   async function start() {

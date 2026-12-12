@@ -50,7 +50,7 @@ jobs:
         run: |
           mkdir -p app
           cp appsrc/android/app/build/outputs/apk/release/app-release.apk app/jiayoulaomo.apk
-          printf '{"code": %s, "name": "1.0.%s", "at": "%s"}\n' "${{ github.run_number }}" "${{ github.run_number }}" "$(date -u +%FT%TZ)" > app/version.json
+          printf '{"code": %s, "name": "1.0.%s", "at": "%s", "size": %s}\n' "${{ github.run_number }}" "${{ github.run_number }}" "$(date -u +%FT%TZ)" "$(stat -c%s app/jiayoulaomo.apk)" > app/version.json
           rm -f app/build-log.txt
           git config user.name "jiayoulaomo-bot"
           git config user.email "jiayoulaomo-bot@users.noreply.github.com"
