@@ -11,6 +11,15 @@
     }).catch(() => {});
     return;
   }
+  // 1.0.16 起的 App：万一后台小帮手还是挡住了手机自带功能（网页里没有 Capacitor），也先拿掉，刷新一次
+  if (/JylApp\/\d+/.test(UA) && !window.Capacitor) {
+    navigator.serviceWorker.getRegistrations().then(async (rs) => {
+      if (!rs.length) return;
+      await Promise.all(rs.map((r) => r.unregister()));
+      if (!sessionStorage.getItem('swoff2')) { sessionStorage.setItem('swoff2', '1'); location.reload(); }
+    }).catch(() => {});
+    return;
+  }
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async (reg) => {
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     // 图库原图：后台一张张存进手机（已经存过的跳过）

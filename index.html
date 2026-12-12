@@ -6164,12 +6164,16 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   async function notiUI() {
     const b = $('notibtn'); if (!b) return;
     if (!IN_APP || !notiWho()) { b.hidden = true; return; }
-    if (notiOn === null) { try { const r = await NOCR.notifyState(); notiOn = !!(r && r.on); } catch (e) { notiOn = 'old'; } }
+    if (!NOCR) { NOCR = jylNative(); if (NOCR) window.__jylNative = NOCR; }
+    if (notiOn === null && NOCR) { try { const r = await NOCR.notifyState(); notiOn = !!(r && r.on); } catch (e) { if (e && (e.code === 'UNIMPLEMENTED' || /not implemented/i.test(String(e.message)))) notiOn = 'old'; } }
     b.textContent = notiOn === true ? '🔔 通知：已打开' : '🔔 通知：没打开'; b.hidden = false;
   }
   $('notibtn').addEventListener('click', async () => {
     const b = $('notibtn'); if (b.disabled) return;
-    if (notiOn === 'old' || !NOCR) { gunToast('这个版本的 App 还不能开通知，在“设置 → App 更新”里更新后就能开', true); return; }
+    if (!NOCR) { NOCR = jylNative(); if (NOCR) window.__jylNative = NOCR; }
+    if (NOCR && notiOn === null) await notiUI();
+    if (!NOCR) { gunToast(/JylApp\/\d+/.test(navigator.userAgent) ? 'App 和网页还没连上。把 App 完全关掉（从最近打开的应用里划掉），再打开一次就好。' : '这个版本的 App 还不能开通知，在“设置 → App 更新”里更新到最新版就能开', true); return; }
+    if (notiOn === 'old') { gunToast('这个版本的 App 还不能开通知，在“设置 → App 更新”里更新到最新版就能开', true); return; }
     b.disabled = true;
     try {
       if (notiOn === true) {
