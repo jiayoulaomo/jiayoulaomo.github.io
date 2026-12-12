@@ -614,7 +614,7 @@ main { padding-block: 14px 100px; padding-left: max(16px, env(safe-area-inset-le
 .zoombox > .ph { transform-origin: 0 0; will-change: transform; }
 #zoom { display: none !important; }
 .ph > img { display: block; width: 100%; height: 100%; }
-#find { font: 600 15px var(--font-body); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap; }
+#find, #scanbtn { font: 600 15px var(--font-body); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; white-space: nowrap; }
 .finder { position: fixed; inset: 0; z-index: 15; background: var(--bg); overflow-y: auto; overflow-x: hidden; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .finder-body { max-width: 1100px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left, 0px)) 40px max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
 .pick { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -657,8 +657,8 @@ h1::before { content: "墨"; display: inline-grid; place-items: center; width: 3
 .meta { font-size: 12px; }
 #q { border-radius: var(--r-md); border-color: transparent; padding-left: 40px; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f96' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 13px center / 18px; }
 #q:focus { border-color: var(--brand); box-shadow: var(--ring); background-color: var(--panel); }
-#find, #menubtn, #up { min-height: 40px; border-radius: var(--r-md); }
-#find, #menubtn { border-color: transparent; background: var(--bg); }
+#find, #scanbtn, #menubtn, #up { min-height: 40px; border-radius: var(--r-md); }
+#find, #scanbtn, #menubtn { border-color: transparent; background: var(--bg); }
 #up { box-shadow: 0 3px 10px rgba(15,102,86,.25); }
 .search button, .bar select { border-radius: var(--r-md); }
 /* 筛选小圆片 */
@@ -743,6 +743,7 @@ h1::before { content: "墨"; display: inline-grid; place-items: center; width: 3
 #apvbtn::before { content: ""; flex: none; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 #cpp .popc > .btn { width: 100%; justify-content: center; }
 /* 菜单里的“设置”：不常用的几项收在里面 */
+#scanbtn { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16'/%3E%3C/svg%3E"); }
 #setlist { display: none; flex-direction: column; align-items: stretch; gap: 8px; }
 #rolebar.inset > :not(#setlist) { display: none !important; }
 #rolebar.inset #setlist { display: flex; }
@@ -763,8 +764,8 @@ body:not(.ro) .acts:has(#menubtn:not([hidden])) #langbtn { display: none !import
 .popc .bulpm .btn.c0 { color: var(--muted); font-family: var(--font-body); }
 
 /* ===== 高级感：线条图标、衬线字标、克制的配色 ===== */
-.ib, #find, #menubtn, #up, #recbtn, #accbtn, #audbtn, #delbtn, #syncbtn, #pplbtn, #bakbtn, #qrbtn, #qrtop, #ordbtn, #toord, #addimg, #asyncbtn, .sheet-bar > .btn:first-child { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-#find::before, #menubtn::before, #up::before, #recbtn::before, #accbtn::before, #audbtn::before, #delbtn::before, #syncbtn::before, #pplbtn::before, #bakbtn::before, #qrbtn::before, #qrtop::before, #ordbtn::before, #toord::before, #addimg::before, #asyncbtn::before, #abakbtn::before, .sheet-bar > .btn:first-child::before { content: ""; flex: none; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.ib, #scanbtn, #find, #menubtn, #up, #recbtn, #accbtn, #audbtn, #delbtn, #syncbtn, #pplbtn, #bakbtn, #qrbtn, #qrtop, #ordbtn, #toord, #addimg, #asyncbtn, .sheet-bar > .btn:first-child { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#scanbtn::before, #find::before, #menubtn::before, #up::before, #recbtn::before, #accbtn::before, #audbtn::before, #delbtn::before, #syncbtn::before, #pplbtn::before, #bakbtn::before, #qrbtn::before, #qrtop::before, #ordbtn::before, #toord::before, #addimg::before, #asyncbtn::before, #abakbtn::before, .sheet-bar > .btn:first-child::before { content: ""; flex: none; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
 #find { --ic: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M14.5%204h-5L7%207H4a2%202%200%200%200-2%202v9a2%202%200%200%200%202%202h16a2%202%200%200%200%202-2V9a2%202%200%200%200-2-2h-3z'/%3E%3Ccircle%20cx='12'%20cy='13'%20r='3.2'/%3E%3C/svg%3E"); }
 #menubtn { --ic: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M4%207h16M4%2012h16M4%2017h10'/%3E%3C/svg%3E"); }
 #up { --ic: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%205v14M5%2012h14'/%3E%3C/svg%3E"); }
@@ -791,10 +792,10 @@ h1 { font: 700 21px "Noto Serif SC", "Songti SC", "STSong", serif; letter-spacin
 h1 #htitle { overflow: hidden; text-overflow: ellipsis; }
 h1::before { content: "墨"; font: 700 17px "Noto Serif SC", "Songti SC", "STSong", serif; letter-spacing: 0; width: 32px; height: 32px; border-radius: 10px; box-shadow: none; }
 .acts { gap: 6px; }
-#find, #menubtn, #up, #qrtop { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 13px; font-size: 0; }
-#find, #menubtn, #qrtop { background: var(--bg); color: var(--fg); border: 0; cursor: pointer; }
+#find, #scanbtn, #menubtn, #up, #qrtop { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 13px; font-size: 0; }
+#find, #scanbtn, #menubtn, #qrtop { background: var(--bg); color: var(--fg); border: 0; cursor: pointer; }
 #up { background: var(--brand); color: var(--brand-fg); border: 0; box-shadow: none; }
-#find::before, #menubtn::before, #up::before, #qrtop::before { width: 21px; height: 21px; }
+#scanbtn::before, #find::before, #menubtn::before, #up::before, #qrtop::before { width: 21px; height: 21px; }
 #menubtn.dot::after { top: 7px; right: 7px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--bg); }
 /* 下拉框：去掉粗边框，换成柔和底色 + 细箭头 */
 .bar select, .tbar select, #alistk, #rksort, #rkdays, #cusort { -webkit-appearance: none; appearance: none; border: 0; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8f96' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 15px; padding-right: 30px !important; border-radius: 12px; color: var(--fg); font-weight: 500; }
@@ -959,7 +960,7 @@ h1::before { display: none !important; }
 h1 #htitle::after { content: "."; color: var(--brand); }
 /* 首页不显示“家有老墨”这几个字（账本页还显示“家有老墨 · 账本”） */
 .head .ttl h1:not(.keep) { display: none; }
-#find, #menubtn, #qrtop { background: var(--soft); border: 0; border-radius: 12px; box-shadow: none; }
+#find, #scanbtn, #menubtn, #qrtop { background: var(--soft); border: 0; border-radius: 12px; box-shadow: none; }
 #up { background: var(--brand); color: var(--brand-fg); border: 0; border-radius: 12px; box-shadow: none; }
 #langbtn, #acctbtn { border: 0 !important; background: var(--soft) !important; color: var(--fg) !important; border-radius: 12px !important; min-height: 40px !important; }
 #acctbtn.out { background: var(--brand) !important; color: var(--brand-fg) !important; }
@@ -1038,7 +1039,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 
 <div class="bar"><div class="bar-in">
   <div class="head"><div class="ttl"><h1><span id="htitle">家有老墨</span><span class="ver" id="ver" hidden></span></h1><span class="meta" id="meta">总表004 · 四批合并</span></div>
-    <div class="acts"><button id="menubtn" type="button" hidden aria-label="更多" aria-expanded="false" class="ib"></button><button id="find" class="ib" type="button" aria-label="拍照找货" title="拍照找货"></button><button id="qrtop" class="ib" type="button" aria-label="WhatsApp 群二维码" title="WhatsApp 群二维码"></button><button id="up" class="owner-only ib" type="button" hidden aria-label="上传新图" title="上传新图"></button></div></div>
+    <div class="acts"><button id="menubtn" type="button" hidden aria-label="更多" aria-expanded="false" class="ib"></button><button id="scanbtn" class="ib" type="button" aria-label="扫描编码" title="扫描编码"></button><button id="find" class="ib" type="button" aria-label="找相似衣服" title="找相似衣服"></button><button id="qrtop" class="ib" type="button" aria-label="WhatsApp 群二维码" title="WhatsApp 群二维码"></button><button id="up" class="owner-only ib" type="button" hidden aria-label="上传新图" title="上传新图"></button></div></div>
   <div class="menu" id="menu" hidden>
   <div class="rolebar" id="rolebar" hidden>
     <span class="who" id="whoami"></span>
@@ -1093,10 +1094,10 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 </div></main>
 
 <div class="finder" id="finder" hidden>
-  <div class="sheet-bar"><button class="btn" id="fback" type="button">返回</button><span class="t">拍照找货</span></div>
+  <div class="sheet-bar"><button class="btn" id="fback" type="button">返回</button><span class="t">找相似衣服</span></div>
   <div class="finder-body">
     <p class="hint" id="fintro">拍衣服，找样子像的款。</p>
-    <button class="btn primary fscanb" id="fscan" type="button">扫描找货（对着编码，自动打开那一款）</button>
+    <button class="btn primary fscanb" id="fscan" type="button" hidden>扫描找货（对着编码，自动打开那一款）</button>
     <p class="hint" id="fallowh" hidden></p><button class="btn allowb" id="fallow" type="button" hidden>允许 Claude 识图</button>
     <div class="pick">
       <button class="btn primary" id="fcam" type="button">拍照</button>
@@ -7530,6 +7531,7 @@ ${lines}`, { images: [img], effort: 'low', signal: sig });
   try { new ResizeObserver(() => swDock()).observe($('scw')); } catch (e) {}
   function swClose() { document.body.classList.remove('scwon'); clearInterval(SW.t); SW.t = 0; if (SW.ctl) SW.ctl.abort(); if (SW.stream) SW.stream.getTracks().forEach((t) => t.stop()); SW.stream = null; $('scwv').srcObject = null; $('scw').hidden = true; }
   $('fscan').addEventListener('click', swOpen);
+  $('scanbtn').addEventListener('click', swOpen); // 扫描编码：右上角单独一个按钮；“找相似衣服”只按样子找
   $('scwallow').addEventListener('click', () => claudeAllow((t, bad) => swStat(t, bad ? 'err' : 'ok')).then((ok) => { if (ok && SW.stream) swStat('对准衣服编码，框变绿后停一下\n就会自动打开那一款'); }));
   $('scwx').addEventListener('click', swClose);
   $('scwread').addEventListener('click', async () => { if (SW.stream) { SW.lastSig = null; swRead(await swFrame(), false); } });
