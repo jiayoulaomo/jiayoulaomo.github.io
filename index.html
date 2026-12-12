@@ -6073,7 +6073,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   setTimeout(() => { try { apkUI(); } catch (e) {} }, 3000);
   // 安装包放在另一个网址（GitHub 原文件）：App 遇到别的网址会交给手机浏览器打开，浏览器把安装包下载下来，点一下就能装
   const apkGet = (code) => { location.href = 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/jiayoulaomo.apk?v=' + (code || Date.now()); };
-  // App 现在是哪一版：先看浏览器标识（1.0.15 起带“JylApp/版本号”），再问手机（等一会儿，手机功能有时晚一点才连上）
+  // App 现在是哪一版：先看浏览器标识（1.0.16 起带“JylApp/版本号”），再问手机（等一会儿，手机功能有时晚一点才连上）
   function jylNative() { try { const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) return (C.Plugins && C.Plugins.JylOcr) || (C.registerPlugin ? C.registerPlugin('JylOcr') : null); } catch (e) {} return null; }
   async function myAppVer() {
     const ua = /JylApp\/(\d+)/.exec(navigator.userAgent); if (ua) return { code: Number(ua[1]), version: '1.0.' + ua[1] };
@@ -6124,7 +6124,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   const updClose = () => { $('updp').hidden = true; };
   $('updback').addEventListener('click', updClose); $('updlater').addEventListener('click', updClose);
   $('updgo').addEventListener('click', () => { updClose(); apkGet(updV && updV.code); });
-  // App（1.0.15 起）发现新版时交给网页打开这个页面
+  // App（1.0.16 起）发现新版时交给网页打开这个页面
   window.__jylUpd = () => { setTimeout(() => appUpdPanel(true), 0); return true; };
   // ---- 通知（App 关着也提醒老板 / 有审批权限的人：别人新上传的图等确认、待审批有新的、有人申请删除）----
   // 手机每隔大约 15 分钟问一次数据库“现在有几条”（notify.sql），比上次多了就弹通知

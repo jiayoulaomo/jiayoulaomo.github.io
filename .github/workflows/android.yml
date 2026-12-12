@@ -57,7 +57,7 @@ jobs:
           git add app/jiayoulaomo.apk app/version.json appsrc/release.p12.enc
           git add -u app || true
           git commit -m "安卓 App 1.0.${{ github.run_number }}"
-          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+          ok=0; for i in 1 2 3; do git pull --rebase --autostash && git push && { ok=1; break; }; sleep 5; done; test $ok = 1
       - name: Save build log on failure
         if: failure()
         run: |

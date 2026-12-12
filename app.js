@@ -1,7 +1,7 @@
 // 安装成 App、图片存在手机本地（离线也能看）
 (function () {
   if (!('serviceWorker' in navigator)) return;
-  // 1.0.14 及更早的 App：后台小帮手会挡住网页和手机自带功能的连接（扫描、查版本都会失灵），先拿掉，刷新一次就好；1.0.15 起 App 自己处理好了
+  // 1.0.15 及更早的 App：后台小帮手会挡住网页和手机自带功能的连接（扫描、查版本都会失灵），先拿掉，刷新一次就好；1.0.16 起 App 自己处理好了
   const UA = navigator.userAgent;
   if (/; wv\)/.test(UA) && !/JylApp\/\d+/.test(UA)) {
     navigator.serviceWorker.getRegistrations().then(async (rs) => {

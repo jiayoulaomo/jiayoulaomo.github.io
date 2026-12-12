@@ -1,5 +1,5 @@
 {
-  "15": { "zh": ["有新版时会打开这个更新页面，写清楚每一版改了什么", "修好“现在的版本查不到”：App 会告诉网页自己是哪一版"], "es": ["Cuando hay una versión nueva verás esta página con lo que cambió", "Corregido: la app ya no dice que no encuentra su versión"] },
+  "16": { "zh": ["有新版时会打开这个更新页面，写清楚每一版改了什么", "修好“现在的版本查不到”：App 会告诉网页自己是哪一版"], "es": ["Cuando hay una versión nueva verás esta página con lo que cambió", "Corregido: la app ya no dice que no encuentra su versión"] },
   "14": { "zh": ["认字和条码重新装在 App 里：装好就能扫，没网也能扫"], "es": ["El lector de texto y códigos vuelve a venir dentro de la app: escanea sin internet desde el primer día"] },
   "13": { "zh": ["试过把安装包变小（下一版又改回去了）"], "es": ["Prueba de app más pequeña (se revirtió en la siguiente versión)"] },
   "12": { "zh": ["新增通知：App 关着也会提醒你，比如别人新上传的图等你确认、有新的待审批、有人申请删除", "要在“设置 → 🔔 通知”里打开"], "es": ["Nuevo: notificaciones aunque la app esté cerrada (fotos por confirmar, aprobaciones, solicitudes de borrado)", "Actívalas en Ajustes → 🔔 Notificaciones"] },

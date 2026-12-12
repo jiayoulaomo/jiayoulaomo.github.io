@@ -50,7 +50,7 @@
       async removeAsset(name) { try { await sb.storage.from('assets').remove([name]); } catch (e) {} },
       async signIn(email, pw) { chk(await sb.auth.signInWithPassword({ email, password: pw })); },
       async signInGoogle() {
-        // 安卓 App 里：Google 不让在 App 里面的网页登录，交给手机浏览器的小窗，登好自动跳回 App（1.0.15 起）
+        // 安卓 App 里：Google 不让在 App 里面的网页登录，交给手机浏览器的小窗，登好自动跳回 App（1.0.16 起）
         const C = window.Capacitor, P = C && C.isNativePlatform && C.isNativePlatform() ? (C.Plugins && C.Plugins.JylOcr) || window.__jylNative : null;
         if (P) {
           const d = chk(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'mx.jiayoulaomo.app://login', skipBrowserRedirect: true } }));

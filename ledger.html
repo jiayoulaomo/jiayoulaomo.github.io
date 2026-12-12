@@ -51,7 +51,7 @@ button.g{background:#fff;color:#1d2024;border:1px solid #d5d7db}button:disabled{
       if (!P) { sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); return; }
       err('');
       try { const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'mx.jiayoulaomo.app://login?to=ledger.html', skipBrowserRedirect: true } }); if (r.error) throw r.error; await P.openAuth({ url: r.data.url }); say('在打开的页面里选你的 Google 账号，选好会自动回到 App。'); }
-      catch (x) { err('App 要更新到 1.0.15 或更新的版本才能用 Google 登录。现在可以先用邮箱登录。'); }
+      catch (x) { err('App 要更新到 1.0.16 或更新的版本才能用 Google 登录。现在可以先用邮箱登录。'); }
     };
   }
 

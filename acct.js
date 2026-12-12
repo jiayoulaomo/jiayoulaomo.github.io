@@ -89,7 +89,7 @@
     const b = btn('用 Google 账号登录', 'gbtn', async () => {
       b.disabled = true; say('正在打开 Google…');
       try { if ((await A.api().signInGoogle()) === 'app') { b.disabled = false; say('在打开的页面里选你的 Google 账号，选好会自动回到 App。'); } }
-      catch (er) { b.disabled = false; say(er && er.code === 'needupdate' ? 'App 要更新到 1.0.15 或更新的版本才能用 Google 登录。现在可以先用邮箱登录。' : /not enabled|provider/i.test(String(er && er.message)) ? 'Google 登录还没开通，先用邮箱登录。' : errText(er), true); }
+      catch (er) { b.disabled = false; say(er && er.code === 'needupdate' ? 'App 要更新到 1.0.16 或更新的版本才能用 Google 登录。现在可以先用邮箱登录。' : /not enabled|provider/i.test(String(er && er.message)) ? 'Google 登录还没开通，先用邮箱登录。' : errText(er), true); }
     });
     return b;
   }
