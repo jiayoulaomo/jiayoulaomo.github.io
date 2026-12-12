@@ -6125,6 +6125,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('updgo').addEventListener('click', () => { updClose(); apkGet(updV && updV.code); });
   // App（1.0.15 起）发现新版时交给网页打开这个页面
   window.__jylUpd = () => { setTimeout(() => appUpdPanel(true), 0); return true; };
+  if (/[?&]updtest=1/.test(location.search)) setTimeout(() => appUpdPanel(false), 1500); // 临时：在电脑上看更新页面长什么样
   // ---- 通知（App 关着也提醒老板 / 有审批权限的人：别人新上传的图等确认、待审批有新的、有人申请删除）----
   // 手机每隔大约 15 分钟问一次数据库“现在有几条”（notify.sql），比上次多了就弹通知
   let notiOn = null; // null：还不知道 / 'old'：旧版 App 没这个功能
