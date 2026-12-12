@@ -26,22 +26,11 @@ import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 // 网页把一张 JPEG（base64）交过来，用装在 App 里的 Google ML Kit 认字（和条码），把每一行字、位置、角度交回去
-// 识别模型不打包在 App 里（安装包小）：打开 App 时请 Google 服务下载一次，存在手机里，以后没网也能认；还没下好时网页自己的扫描照样能用
+// 识别模型直接打包在 App 里：装好就能用，不用等手机再去下载，没网也能认
 @CapacitorPlugin(name = "JylOcr", permissions = { @Permission(strings = { "android.permission.POST_NOTIFICATIONS" }, alias = "notif") })
 public class JylOcrPlugin extends Plugin {
   private TextRecognizer rec;
   private BarcodeScanner bar;
-
-  // 打开 App 就请 Google 服务把认字、条码模型下载好（只下一次；已经有了就什么都不做）
-  @Override
-  public void load() {
-    try {
-      if (rec == null) rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-      if (bar == null) bar = BarcodeScanning.getClient();
-      com.google.android.gms.common.moduleinstall.ModuleInstallRequest req = com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder().addApi(rec).addApi(bar).build();
-      com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(getContext()).installModules(req);
-    } catch (Throwable t) { }
-  }
 
   @PluginMethod
   public void recognize(final PluginCall call) {
