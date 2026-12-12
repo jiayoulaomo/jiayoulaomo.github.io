@@ -58,7 +58,7 @@ public class MainActivity extends BridgeActivity {
       .setTitle(es ? "Hay una nueva versión (" + name + ")" : "有新版 App（" + name + "）")
       .setMessage(es ? "Toca «Actualizar» para descargarla. Al terminar, toca el archivo para instalarla (reemplaza la versión anterior, no se pierden datos)." : "点“更新”用手机浏览器下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）。")
       .setPositiveButton(es ? "Actualizar" : "更新", (d, w) -> {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://jiayoulaomo.github.io/app/jiayoulaomo.apk?v=" + code))); } catch (Exception e) {}
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://jiayoulaomo.github.io/app/jiayoulaomo-1.0." + code + ".apk"))); } catch (Exception e) {}
       })
       .setNegativeButton(es ? "Después" : "以后再说", null)
       .create();

@@ -1053,6 +1053,10 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 .updsmall { margin: 0 4px; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .updfoot { position: sticky; bottom: 0; width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); display: grid; gap: 4px; }
 .updgo { height: 50px; border: 0; border-radius: 14px; background: var(--brand); color: var(--brand-fg); font: 600 17px var(--font-body); cursor: pointer; }
+.updprog { display: grid; gap: 6px; padding: 2px 2px 6px; }
+.updbar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.updbar i { display: block; height: 100%; width: 0; background: var(--brand); border-radius: 99px; transition: width .2s; }
+.updprog span { font-size: 13px; color: var(--muted); }
 .updlater { height: 44px; border: 0; background: transparent; color: var(--muted); font: 500 15px var(--font-body); cursor: pointer; }
 </style>
 
@@ -1387,7 +1391,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 <div class="finder" id="updp" hidden style="z-index:45">
 <div class="sheet-bar"><button class="btn" id="updback" type="button">返回</button><span class="t" id="updt">App 更新</span></div>
 <div class="finder-body updb"><div class="updhead"><img src="icons/icon-192.png" alt=""><div><b>家有老墨</b><span id="updver"></span></div></div><div class="updnotes"><h3 id="updnh">更新说明</h3><div id="updlist"></div></div><p class="updsmall" id="updsmall"></p></div>
-<div class="updfoot"><button class="updgo" id="updgo" type="button">下载新版</button><button class="updlater" id="updlater" type="button">以后再说</button></div>
+<div class="updfoot"><div class="updprog" id="updprog" hidden><div class="updbar"><i id="updbar"></i></div><span id="updpt"></span></div><button class="updgo" id="updgo" type="button">下载新版</button><button class="updlater" id="updlater" type="button">以后再说</button></div>
 </div>
 <div id="gunt" role="status" hidden></div>
 <div id="scw" hidden><button id="scwx" type="button" aria-label="关闭">✕</button><div class="scwcam" style="position:relative"><video id="scwv" autoplay playsinline muted></video><div class="scwaim"></div></div><div class="scwfoot"><div id="scwst" role="status"></div><div class="scwb"><button id="scwread" class="pri" type="button" hidden>读一下</button><button id="scwshot" class="pri" type="button" hidden>拍一张</button></div></div><div class="scwb2"><button id="scwallow" type="button" hidden style="flex:1 1 100%;height:34px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 13px var(--font-body)">允许 Claude 识图</button></div><div class="scwb2" id="scwb2"></div><input id="scwfile" type="file" accept="image/*" capture="environment" hidden></div>
@@ -6072,7 +6076,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   }
   setTimeout(() => { try { apkUI(); } catch (e) {} }, 3000);
   // 安装包放在另一个网址（GitHub 原文件）：App 遇到别的网址会交给手机浏览器打开，浏览器把安装包下载下来，点一下就能装
-  const apkGet = (code) => { location.href = 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/jiayoulaomo.apk?v=' + (code || Date.now()); };
+  const apkUrl = (v) => 'https://raw.githubusercontent.com/jiayoulaomo/jiayoulaomo.github.io/main/app/' + (v && v.file ? v.file : 'jiayoulaomo.apk?v=' + ((v && v.code) || Date.now()));
+  const apkGet = (v) => { location.href = apkUrl(v && typeof v === 'object' ? v : updV); };
   // App 现在是哪一版：先看浏览器标识（1.0.16 起带“JylApp/版本号”），再问手机（等一会儿，手机功能有时晚一点才连上）
   function jylNative() { try { const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) return (C.Plugins && C.Plugins.JylOcr) || (C.registerPlugin ? C.registerPlugin('JylOcr') : null); } catch (e) {} return null; }
   async function myAppVer() {
@@ -6118,12 +6123,38 @@ h1 #htitle::after { content: "."; color: var(--brand); }
       $('updsmall').textContent = !newer ? '' : es ? 'Toca «Descargar». Cuando termine, abre el archivo para instalar. Se instala encima de la anterior y no se pierde nada.' : '点“下载新版”，手机浏览器会下载安装包。下载完点一下就能装，会直接覆盖旧版，数据不会丢。';
       $('updgo').hidden = !newer; $('updgo').textContent = es ? 'Descargar versión nueva' : '下载新版';
       $('updlater').textContent = newer ? (es ? 'Después' : '以后再说') : (es ? 'Cerrar' : '关闭');
+      $('updprog').hidden = true; $('updbar').style.width = '0%';
       $('updp').hidden = false; $('updp').scrollTop = 0;
     } finally { updBusy = false; }
   }
   const updClose = () => { $('updp').hidden = true; };
   $('updback').addEventListener('click', updClose); $('updlater').addEventListener('click', updClose);
-  $('updgo').addEventListener('click', () => { updClose(); apkGet(updV && updV.code); });
+  // 在 App 里：App 自己下载（有进度条），下载完直接弹出安装；旧版 App 没有这个功能才交给浏览器
+  let updDl = false;
+  function updMsg(t, err) { $('updprog').hidden = false; $('updpt').textContent = t; $('updpt').style.color = err ? 'var(--danger, #c0392b)' : ''; }
+  $('updgo').addEventListener('click', async () => {
+    const es = window.APP_LANG === 'es', P = jylNative() || NOCR;
+    if (!IN_APP || !P) { updClose(); apkGet(updV); return; }
+    if (updDl) return; updDl = true; const go = $('updgo'); go.disabled = true;
+    let h = null;
+    try {
+      const mb = (n) => (n / 1048576).toFixed(1);
+      updMsg(es ? 'Descargando…' : '正在下载…'); $('updbar').style.width = '0%';
+      try { h = await P.addListener('updProgress', (e) => { if (e.pct >= 0) $('updbar').style.width = e.pct + '%'; updMsg(es ? `Descargando ${e.pct >= 0 ? e.pct + '% · ' : ''}${mb(e.done)}${e.total > 0 ? ' / ' + mb(e.total) : ''} MB` : `正在下载 ${e.pct >= 0 ? e.pct + '% · ' : ''}${mb(e.done)}${e.total > 0 ? ' / ' + mb(e.total) : ''} MB`); }); } catch (e) {}
+      const r = await P.installUpdate({ url: apkUrl(updV), code: Number(updV.code) });
+      if (r && r.need === 'permission') {
+        updMsg(es ? 'Primera vez: en la pantalla que se abrió, activa «Permitir de esta fuente» y regresa aquí.' : '第一次更新要允许一下：在刚打开的设置里打开“允许安装应用”（有的手机叫“允许来自此来源”），然后回到这里。');
+        go.textContent = es ? 'Ya lo activé, continuar' : '我打开了，继续'; return;
+      }
+      $('updbar').style.width = '100%';
+      updMsg(es ? 'Descargado. Toca «Instalar» en la ventana que apareció.' : '下载好了，在弹出的窗口里点“安装”就行。');
+      go.textContent = es ? 'Abrir instalación otra vez' : '再打开一次安装';
+    } catch (e) {
+      if (e && (e.code === 'UNIMPLEMENTED' || /not implemented/i.test(String(e.message)))) { updClose(); apkGet(updV); return; }
+      updMsg(es ? 'No se pudo descargar. Revisa tu conexión y toca otra vez.' : '没下载成功，检查一下网络再点一次。', true);
+      go.textContent = es ? 'Intentar otra vez' : '再试一次';
+    } finally { updDl = false; go.disabled = false; try { h && h.remove(); } catch (e) {} }
+  });
   // App（1.0.16 起）发现新版时交给网页打开这个页面
   window.__jylUpd = () => { setTimeout(() => appUpdPanel(true), 0); return true; };
   // ---- 通知（App 关着也提醒老板 / 有审批权限的人：别人新上传的图等确认、待审批有新的、有人申请删除）----
@@ -6155,7 +6186,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     } catch (e) { gunToast('没弄好，请再试一次。', true); }
     b.disabled = false; notiUI();
   });
-  $('apkbtn').addEventListener('click', () => { if (IN_APP) { appUpdPanel(); return; } const a = document.createElement('a'); a.href = 'app/jiayoulaomo.apk?v=' + ((apkVer && apkVer.code) || ''); a.download = 'jiayoulaomo.apk'; document.body.appendChild(a); a.click(); a.remove(); });
+  $('apkbtn').addEventListener('click', () => { if (IN_APP) { appUpdPanel(); return; } const a = document.createElement('a'); a.href = 'app/jiayoulaomo.apk?v=' + ((apkVer && apkVer.code) || ''); a.download = apkVer && apkVer.name ? 'jiayoulaomo-' + apkVer.name + '.apk' : 'jiayoulaomo.apk'; document.body.appendChild(a); a.click(); a.remove(); });
   // App 里：网站上有更新的安装包时提醒一次
   // 安装包放在另一个网址（GitHub 原文件）：App 遇到别的网址会交给手机浏览器打开，浏览器把新安装包下载下来，点一下就能装（旧版 App 也行）
   // 提醒一直留着，点“更新”或“以后再说”才关；每次打开 App 都会检查

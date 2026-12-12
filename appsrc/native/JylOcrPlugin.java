@@ -100,6 +100,65 @@ public class JylOcrPlugin extends Plugin {
     call.resolve(o);
   }
 
+  // App 自己下载新版：显示进度（updProgress），下载完直接打开安装界面，不用转到浏览器。
+  // 安卓 8 起第一次要允许“安装未知应用”：没允许就打开那个设置页，网页提示打开后回来再点
+  private volatile boolean dlBusy = false;
+  @PluginMethod
+  public void installUpdate(final PluginCall call) {
+    final int code = call.getInt("code", 0);
+    final android.net.Uri u = android.net.Uri.parse(call.getString("url", ""));
+    final String host = u.getHost() == null ? "" : u.getHost();
+    if (!"https".equals(u.getScheme()) || !(host.equals("raw.githubusercontent.com") || host.equals("jiayoulaomo.github.io"))) { call.reject("bad url"); return; }
+    final android.content.Context ctx = getContext();
+    if (android.os.Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
+      try {
+        android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + ctx.getPackageName()));
+        getActivity().startActivity(i);
+      } catch (Exception e) {}
+      JSObject o = new JSObject(); o.put("need", "permission"); call.resolve(o); return;
+    }
+    if (dlBusy) { call.reject("busy"); return; }
+    dlBusy = true;
+    new Thread(() -> {
+      java.io.File dir = new java.io.File(ctx.getCacheDir(), "updates");
+      try {
+        dir.mkdirs();
+        java.io.File[] old = dir.listFiles(); if (old != null) for (java.io.File f : old) f.delete();
+        java.io.File out = new java.io.File(dir, "jiayoulaomo-1.0." + code + ".apk");
+        java.io.File part = new java.io.File(dir, out.getName() + ".part");
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u.toString()).openConnection();
+        c.setInstanceFollowRedirects(true); c.setConnectTimeout(15000); c.setReadTimeout(30000); c.setUseCaches(false);
+        if (c.getResponseCode() != 200) throw new Exception("http " + c.getResponseCode());
+        long total = c.getContentLength(), done = 0, lastT = 0; int lastP = -1;
+        try (java.io.InputStream in = c.getInputStream(); java.io.FileOutputStream os = new java.io.FileOutputStream(part)) {
+          byte[] buf = new byte[65536]; int n;
+          while ((n = in.read(buf)) > 0) {
+            os.write(buf, 0, n); done += n;
+            int p = total > 0 ? (int) (done * 100 / total) : -1; long now = System.currentTimeMillis();
+            if (p != lastP && (now - lastT > 200 || p == 100)) { lastP = p; lastT = now; JSObject e = new JSObject(); e.put("pct", p); e.put("done", done); e.put("total", total); notifyListeners("updProgress", e); }
+          }
+        }
+        if (total > 0 && done != total) throw new Exception("short");
+        if (!part.renameTo(out)) throw new Exception("rename");
+        // 确认下载的真的是我们自己的 App
+        android.content.pm.PackageInfo pi = ctx.getPackageManager().getPackageArchiveInfo(out.getPath(), 0);
+        if (pi == null || !ctx.getPackageName().equals(pi.packageName)) { out.delete(); throw new Exception("not our app"); }
+        final android.net.Uri cu = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", out);
+        getActivity().runOnUiThread(() -> {
+          try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+            i.setDataAndType(cu, "application/vnd.android.package-archive");
+            i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(i);
+            JSObject o = new JSObject(); o.put("ok", true); o.put("file", out.getName()); call.resolve(o);
+          } catch (Exception e) { call.reject("install " + e.getMessage()); }
+        });
+      } catch (Exception e) {
+        call.reject("download " + e.getMessage());
+      } finally { dlBusy = false; }
+    }).start();
+  }
+
   // 用 Google 登录：Google 不让在 App 里面的网页登录，所以在手机自带的浏览器小窗里打开登录页，登好自动跳回 App（只开我们自己的 Supabase 登录地址）
   @PluginMethod
   public void openAuth(final PluginCall call) {

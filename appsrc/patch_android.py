@@ -37,6 +37,9 @@ if 'android.permission.CAMERA' not in m:
 # 通知（App 关着也能提醒老板）
 if 'android.permission.POST_NOTIFICATIONS' not in m:
     m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>')
+# App 自己下载新版后直接打开安装界面
+if 'REQUEST_INSTALL_PACKAGES' not in m:
+    m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>')
 # 用 Google 登录后从浏览器跳回 App
 if 'android:host="login"' not in m:
     i = m.index('android:name=".MainActivity"'); j = m.index('</activity>', i)

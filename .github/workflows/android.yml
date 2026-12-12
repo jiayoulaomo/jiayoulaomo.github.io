@@ -50,11 +50,14 @@ jobs:
         run: |
           mkdir -p app
           cp appsrc/android/app/build/outputs/apk/release/app-release.apk app/jiayoulaomo.apk
-          printf '{"code": %s, "name": "1.0.%s", "at": "%s", "size": %s}\n' "${{ github.run_number }}" "${{ github.run_number }}" "$(date -u +%FT%TZ)" "$(stat -c%s app/jiayoulaomo.apk)" > app/version.json
+          # 带版本号的文件名（下载到手机里一看就知道是哪一版）；内容跟 jiayoulaomo.apk 一样，仓库只存一份
+          rm -f app/jiayoulaomo-1.0.*.apk
+          cp app/jiayoulaomo.apk "app/jiayoulaomo-1.0.${{ github.run_number }}.apk"
+          printf '{"code": %s, "name": "1.0.%s", "at": "%s", "size": %s, "file": "jiayoulaomo-1.0.%s.apk"}\n' "${{ github.run_number }}" "${{ github.run_number }}" "$(date -u +%FT%TZ)" "$(stat -c%s app/jiayoulaomo.apk)" "${{ github.run_number }}" > app/version.json
           rm -f app/build-log.txt
           git config user.name "jiayoulaomo-bot"
           git config user.email "jiayoulaomo-bot@users.noreply.github.com"
-          git add app/jiayoulaomo.apk app/version.json appsrc/release.p12.enc
+          git add app/jiayoulaomo.apk "app/jiayoulaomo-1.0.${{ github.run_number }}.apk" app/version.json appsrc/release.p12.enc
           git add -u app || true
           git commit -m "安卓 App 1.0.${{ github.run_number }}"
           ok=0; for i in 1 2 3; do git pull --rebase --autostash && git push && { ok=1; break; }; sleep 5; done; test $ok = 1

@@ -1,9 +1,78 @@
 {
-  "16": { "zh": ["有新版时会打开这个更新页面，写清楚每一版改了什么", "修好“现在的版本查不到”：App 会告诉网页自己是哪一版"], "es": ["Cuando hay una versión nueva verás esta página con lo que cambió", "Corregido: la app ya no dice que no encuentra su versión"] },
-  "14": { "zh": ["认字和条码重新装在 App 里：装好就能扫，没网也能扫"], "es": ["El lector de texto y códigos vuelve a venir dentro de la app: escanea sin internet desde el primer día"] },
-  "13": { "zh": ["试过把安装包变小（下一版又改回去了）"], "es": ["Prueba de app más pequeña (se revirtió en la siguiente versión)"] },
-  "12": { "zh": ["新增通知：App 关着也会提醒你，比如别人新上传的图等你确认、有新的待审批、有人申请删除", "要在“设置 → 🔔 通知”里打开"], "es": ["Nuevo: notificaciones aunque la app esté cerrada (fotos por confirmar, aprobaciones, solicitudes de borrado)", "Actívalas en Ajustes → 🔔 Notificaciones"] },
-  "11": { "zh": ["App 里能下载文件了：备份、表格、图片会存到手机里"], "es": ["La app ya puede guardar archivos en el teléfono: respaldos, tablas e imágenes"] },
-  "10": { "zh": ["App 自己会查新版，有新版就提醒你"], "es": ["La app revisa sola si hay versión nueva y te avisa"] },
-  "9": { "zh": ["手机返回键：先关掉打开的页面，什么都没开时再按一次才退出"], "es": ["Botón atrás: primero cierra la página abierta; para salir presiona otra vez"] }
+ "17": {
+  "zh": [
+   "更新改成在 App 里直接下载：有进度条，下载完直接弹出安装，不用再转到浏览器",
+   "第一次这样更新，手机会让你允许一下“安装应用”，打开一次就行",
+   "下载的安装包名字带版本号，不会再像重复下载"
+  ],
+  "es": [
+   "La actualización se descarga dentro de la app, con barra de progreso, y se instala al terminar",
+   "La primera vez el teléfono te pedirá permitir instalar apps; solo se hace una vez",
+   "El archivo descargado lleva el número de versión"
+  ]
+ },
+ "16": {
+  "zh": [
+   "新的更新页面：写清楚每一版改了什么",
+   "修好“现在的版本查不到”，扫描等手机功能也连上了",
+   "App 里能用 Google 账号登录了",
+   "登录页点输入框时不再整块变蓝"
+  ],
+  "es": [
+   "Nueva página de actualización con lo que cambió en cada versión",
+   "Corregido: la app ya encuentra su versión y las funciones del teléfono",
+   "Ya puedes entrar con Google dentro de la app",
+   "La página de inicio de sesión ya no se pinta toda de azul"
+  ]
+ },
+ "14": {
+  "zh": [
+   "认字和条码重新装在 App 里：装好就能扫，没网也能扫"
+  ],
+  "es": [
+   "El lector de texto y códigos vuelve a venir dentro de la app: escanea sin internet desde el primer día"
+  ]
+ },
+ "13": {
+  "zh": [
+   "试过把安装包变小（下一版又改回去了）"
+  ],
+  "es": [
+   "Prueba de app más pequeña (se revirtió en la siguiente versión)"
+  ]
+ },
+ "12": {
+  "zh": [
+   "新增通知：App 关着也会提醒你，比如别人新上传的图等你确认、有新的待审批、有人申请删除",
+   "要在“设置 → 🔔 通知”里打开"
+  ],
+  "es": [
+   "Nuevo: notificaciones aunque la app esté cerrada (fotos por confirmar, aprobaciones, solicitudes de borrado)",
+   "Actívalas en Ajustes → 🔔 Notificaciones"
+  ]
+ },
+ "11": {
+  "zh": [
+   "App 里能下载文件了：备份、表格、图片会存到手机里"
+  ],
+  "es": [
+   "La app ya puede guardar archivos en el teléfono: respaldos, tablas e imágenes"
+  ]
+ },
+ "10": {
+  "zh": [
+   "App 自己会查新版，有新版就提醒你"
+  ],
+  "es": [
+   "La app revisa sola si hay versión nueva y te avisa"
+  ]
+ },
+ "9": {
+  "zh": [
+   "手机返回键：先关掉打开的页面，什么都没开时再按一次才退出"
+  ],
+  "es": [
+   "Botón atrás: primero cierra la página abierta; para salir presiona otra vez"
+  ]
+ }
 }
