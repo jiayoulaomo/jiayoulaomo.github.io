@@ -744,6 +744,7 @@ h1::before { content: "墨"; display: inline-grid; place-items: center; width: 3
 #cpp .popc > .btn { width: 100%; justify-content: center; }
 /* 菜单里的“设置”：不常用的几项收在里面 */
 #scanbtn { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16'/%3E%3C/svg%3E"); }
+#scstat:empty { display: none; }
 #setlist { display: none; flex-direction: column; align-items: stretch; gap: 8px; }
 #rolebar.inset > :not(#setlist) { display: none !important; }
 #rolebar.inset #setlist { display: flex; }
@@ -6349,7 +6350,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     clearInterval(SC.timer); clearInterval(SC.atimer);
     if ('BarcodeDetector' in window) { try { SC.det = SC.det || new BarcodeDetector(); SC.timer = setInterval(scTick, 300); } catch (e) {} }
     SCA.reset(); ocrWarm(); SC.atimer = setInterval(scMotion, 150);
-    scStat(sample && !aiOff ? '对准编码，框变绿后停一下，就会自动读、自动加进单子。\n件数先是 0，扫完回单子里填。' : '对准条码会自动加；印的编码要先点“允许 Claude”。');
+    scStat(sample && !aiOff ? '' : '对准条码会自动加；印的编码要先点“允许 Claude”。'); // 能读编码时下面不放说明
   }
   $('oscan2').addEventListener('click', scBurst); // 开单页里的扫描：扫到的直接加进这一单
   // 手写单：拍照 → 认出每一行的“价格 x 件数”（有编码也认），加进这一单；编码以后再补，补上就会连到图库的图
