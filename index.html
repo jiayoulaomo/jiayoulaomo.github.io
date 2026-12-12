@@ -746,6 +746,8 @@ h1::before { content: "墨"; display: inline-grid; place-items: center; width: 3
 #setlist { display: none; flex-direction: column; align-items: stretch; gap: 8px; }
 #rolebar.inset > :not(#setlist) { display: none !important; }
 #rolebar.inset #setlist { display: flex; }
+/* 有菜单的时候，中文/西语切换放进“设置 → 语言”，右上角不再单独放 */
+body:not(.ro) .acts:has(#menubtn:not([hidden])) #langbtn { display: none !important; }
 #setret { color: var(--muted); font-size: 14px !important; }
 #setbtn { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/%3E%3C/svg%3E"); display: inline-flex; align-items: center; gap: 8px; }
 #setbtn::before { content: ""; flex: none; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
@@ -1046,13 +1048,14 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <button id="delbtn" type="button" hidden>待确认删除</button>
     <button id="syncbtn" type="button" hidden>同步到账本</button>
     <button id="apvbtn" type="button" hidden>待审批</button>
+    <button id="qrbtn" type="button" hidden>加群二维码</button>
     <button id="plbtn" type="button" hidden>🧾 打印货单</button>
     <button id="setbtn" type="button" hidden>设置</button>
     <div id="setlist">
     <button id="setret" type="button">‹ 设置</button>
+    <button id="setlang" class="noi18n" type="button">🌐 语言：中文 · 换成 Español</button>
     <button id="pplbtn" type="button" hidden>人员</button>
     <button id="bakbtn" type="button" hidden>备份</button>
-    <button id="qrbtn" type="button" hidden>加群二维码</button>
     <button id="apkbtn" type="button" hidden>📱 下载安卓 App</button>
     </div>
   </div>
@@ -5904,13 +5907,15 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('ordbtn').addEventListener('click', openOrd);
   $('ohbtn').addEventListener('click', () => { $('ohp').hidden = false; try { watchOH(); } catch (e) {} renderOH(); });
   $('ohback').addEventListener('click', () => { $('ohp').hidden = true; });
-  const SET_IDS = ['pplbtn', 'bakbtn', 'qrbtn', 'apkbtn'];
+  const SET_IDS = ['setlang', 'pplbtn', 'bakbtn', 'apkbtn'];
+  if (window.APP_LANG === 'es') $('setlang').textContent = '🌐 Idioma: Español · cambiar a 中文';
+  $('setlang').addEventListener('click', () => { try { localStorage.setItem('lang', window.APP_LANG === 'es' ? 'zh' : 'es'); } catch (e) {} location.reload(); });
   function setInset(on) { $('rolebar').classList.toggle('inset', !!on); }
   function setMenu(open) { if (open) { $('setbtn').hidden = !SET_IDS.some((i) => !$(i).hidden); setInset(false); } $('menu').hidden = !open; $('menubtn').setAttribute('aria-expanded', String(open)); }
   $('setbtn').addEventListener('click', () => setInset(true));
   $('setret').addEventListener('click', () => setInset(false));
   $('menubtn').addEventListener('click', (ev) => { ev.stopPropagation(); if ($('menu').hidden && IS_OWNER) menuDot(); setMenu($('menu').hidden); });
-  document.addEventListener('click', (ev) => { if ($('menu').hidden) return; const b = ev.target.closest('#menu button'); if (b && b.id !== 'nickbtn' && b.id !== 'nicksave' && b.id !== 'setbtn' && b.id !== 'setret') { setMenu(false); return; } if (!ev.target.closest('#menu')) setMenu(false); });
+  document.addEventListener('click', (ev) => { if ($('menu').hidden) return; const b = ev.target.closest('#menu button'); if (b && b.id !== 'nickbtn' && b.id !== 'nicksave' && b.id !== 'setbtn' && b.id !== 'setret' && b.id !== 'setlang') { setMenu(false); return; } if (!ev.target.closest('#menu')) setMenu(false); });
   // ---- 扫码开单：摄像头一直开着，读到编码就加进当前这一单；图库里有的用图库，没有的加临时新款 ----
   const SC = { pend: '', n: 0, stream: null, timer: 0, atimer: 0, last: new Map(), det: null, bar: false, ai: false };
   let BCM = {}; try { BCM = JSON.parse(localStorage.getItem('bc_map') || '{}') || {}; } catch (e) {}
