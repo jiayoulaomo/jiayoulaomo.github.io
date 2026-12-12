@@ -107,6 +107,8 @@ insert into public.rules (ns, path, rd, wr) values
   ('shop', 'cost', 'ledger', 'ledger'),
   ('shop', 'acct', 'ledger', 'ledger'),
   ('shop', 'debt', 'ledger', 'ledger'),
+  ('shop', 'cfix', 'ledger', 'ledger'),
+  ('shop', 'pfix', 'ledger', 'ledger'),
   ('shop', 'audit', 'audit', 'w'),
   ('shop', 'inbox', 'owner', 'owner'),
   ('shop', 'inbox/{self}', 'w', 'w'),
