@@ -1039,7 +1039,8 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 :lang(es) #ak { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* App 更新页面：像手机系统更新那样，有版本和更新说明 */
-.updb { max-width: 560px; padding-bottom: 12px; }
+#updp:not([hidden]) { display: flex; flex-direction: column; }
+.updb { max-width: 560px; padding-bottom: 12px; flex: 1 0 auto; width: 100%; box-sizing: border-box; }
 .updhead { display: flex; gap: 14px; align-items: center; padding: 6px 2px 0; }
 .updhead img { width: 60px; height: 60px; border-radius: 16px; box-shadow: var(--shadow); }
 .updhead b { display: block; font-size: 20px; }
@@ -1050,7 +1051,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
 .updnotes h4 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .updnotes ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.6; font-size: 15px; }
 .updsmall { margin: 0 4px; color: var(--muted); font-size: 13px; line-height: 1.6; }
-.updfoot { position: sticky; bottom: 0; max-width: 560px; margin: 0 auto; box-sizing: border-box; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); display: grid; gap: 4px; }
+.updfoot { position: sticky; bottom: 0; width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--bg); display: grid; gap: 4px; }
 .updgo { height: 50px; border: 0; border-radius: 14px; background: var(--brand); color: var(--brand-fg); font: 600 17px var(--font-body); cursor: pointer; }
 .updlater { height: 44px; border: 0; background: transparent; color: var(--muted); font: 500 15px var(--font-body); cursor: pointer; }
 </style>
@@ -6125,7 +6126,6 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('updgo').addEventListener('click', () => { updClose(); apkGet(updV && updV.code); });
   // App（1.0.15 起）发现新版时交给网页打开这个页面
   window.__jylUpd = () => { setTimeout(() => appUpdPanel(true), 0); return true; };
-  if (/[?&]updtest=1/.test(location.search)) setTimeout(() => appUpdPanel(false), 1500); // 临时：在电脑上看更新页面长什么样
   // ---- 通知（App 关着也提醒老板 / 有审批权限的人：别人新上传的图等确认、待审批有新的、有人申请删除）----
   // 手机每隔大约 15 分钟问一次数据库“现在有几条”（notify.sql），比上次多了就弹通知
   let notiOn = null; // null：还不知道 / 'old'：旧版 App 没这个功能
