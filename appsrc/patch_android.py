@@ -27,20 +27,27 @@ g = g[:dc + len('defaultConfig {')] + '\n        ndk { abiFilters "arm64-v8a", "
 dep = g.index('dependencies {')
 g = g[:dep + len('dependencies {')] + '''
     implementation "com.google.mlkit:text-recognition:16.0.1"
-    implementation "com.google.mlkit:barcode-scanning:17.3.0"''' + g[dep + len('dependencies {'):]
+    implementation "com.google.mlkit:barcode-scanning:17.3.0"
+    implementation "androidx.work:work-runtime:2.9.1"''' + g[dep + len('dependencies {'):]
 open(f'{A}/build.gradle', 'w', encoding='utf8').write(g)
 m = open(f'{A}/src/main/AndroidManifest.xml', encoding='utf8').read()
 if 'android.permission.CAMERA' not in m:
     m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>')
+# 通知（App 关着也能提醒老板）
+if 'android.permission.POST_NOTIFICATIONS' not in m:
+    m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>')
 # 识别模型打包在 App 里（不用 Google Play 服务再下载），所以不再需要 com.google.mlkit.vision.DEPENDENCIES
 open(f'{A}/src/main/AndroidManifest.xml', 'w', encoding='utf8').write(m)
 J = f'{A}/src/main/java/mx/jiayoulaomo/app'
 os.makedirs(J, exist_ok=True)
-for f in ('MainActivity.java', 'JylOcrPlugin.java'): shutil.copy(f'native/{f}', f'{J}/{f}')
+for f in ('MainActivity.java', 'JylOcrPlugin.java', 'NotifyWorker.java'): shutil.copy(f'native/{f}', f'{J}/{f}')
 # 图标：用网站的图标，去掉默认的自适应图标
 for d in glob.glob(f'{A}/src/main/res/mipmap-anydpi-v26'): shutil.rmtree(d)
 for d in glob.glob('res/mipmap-*'):
     t = f'{A}/src/main/res/' + os.path.basename(d); os.makedirs(t, exist_ok=True)
     for f in os.listdir(d): shutil.copy(f'{d}/{f}', f'{t}/{f}')
+# 通知用的小图标
+os.makedirs(f'{A}/src/main/res/drawable', exist_ok=True)
+for f in glob.glob('res/drawable/*'): shutil.copy(f, f'{A}/src/main/res/drawable/')
 print('patched ok, versionCode', vc)
 print(g)

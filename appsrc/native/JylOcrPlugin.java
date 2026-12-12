@@ -11,6 +11,9 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.getcapacitor.PermissionState;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.barcode.BarcodeScanner;
@@ -24,7 +27,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 // 网页把一张 JPEG（base64）交过来，用装在 App 里的 Google ML Kit 认字（和条码），把每一行字、位置、角度交回去
 // 识别模型直接打包在 App 里：装好就能用，不用等手机再去下载，没网也能认
-@CapacitorPlugin(name = "JylOcr")
+@CapacitorPlugin(name = "JylOcr", permissions = { @Permission(strings = { "android.permission.POST_NOTIFICATIONS" }, alias = "notif") })
 public class JylOcrPlugin extends Plugin {
   private TextRecognizer rec;
   private BarcodeScanner bar;
@@ -141,5 +144,55 @@ public class JylOcrPlugin extends Plugin {
       }
       call.resolve(res);
     } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+  }
+
+  // ---- 通知：App 关着也能提醒（每隔约 15 分钟问一次数据库，见 NotifyWorker）----
+  @PluginMethod
+  public void notifyState(PluginCall call) {
+    JSObject o = new JSObject();
+    o.put("on", NotifyWorker.prefs(getContext()).getBoolean("on", false));
+    o.put("granted", notifGranted());
+    call.resolve(o);
+  }
+
+  @PluginMethod
+  public void notifyOn(PluginCall call) {
+    String url = call.getString("url", ""), key = call.getString("key", "");
+    if (url == null || url.isEmpty() || key == null || key.isEmpty()) { call.reject("no config"); return; }
+    if (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("notif") != PermissionState.GRANTED) { requestPermissionForAlias("notif", call, "notifPermCb"); return; }
+    finishNotifyOn(call);
+  }
+
+  @PermissionCallback
+  private void notifPermCb(PluginCall call) {
+    if (getPermissionState("notif") != PermissionState.GRANTED) { JSObject o = new JSObject(); o.put("granted", false); call.resolve(o); return; }
+    finishNotifyOn(call);
+  }
+
+  private boolean notifGranted() {
+    if (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("notif") != PermissionState.GRANTED) return false;
+    return androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+  }
+
+  private void finishNotifyOn(PluginCall call) {
+    android.content.SharedPreferences sp = NotifyWorker.prefs(getContext());
+    String tok = sp.getString("tok", "");
+    if (tok == null || tok.length() < 32) {
+      byte[] r = new byte[32]; new java.security.SecureRandom().nextBytes(r);
+      StringBuilder b = new StringBuilder(); for (byte x : r) b.append(String.format("%02x", x)); tok = b.toString();
+    }
+    sp.edit().putString("tok", tok).putString("url", call.getString("url", "")).putString("key", call.getString("key", ""))
+      .putString("lang", call.getString("lang", "zh")).putBoolean("on", true).putBoolean("init", false).apply();
+    NotifyWorker.schedule(getContext());
+    JSObject o = new JSObject(); o.put("granted", notifGranted()); o.put("tok", tok); call.resolve(o);
+  }
+
+  @PluginMethod
+  public void notifyOff(PluginCall call) {
+    android.content.SharedPreferences sp = NotifyWorker.prefs(getContext());
+    String tok = sp.getString("tok", "");
+    sp.edit().putBoolean("on", false).remove("tok").apply();
+    NotifyWorker.cancel(getContext());
+    JSObject o = new JSObject(); o.put("tok", tok); call.resolve(o);
   }
 }

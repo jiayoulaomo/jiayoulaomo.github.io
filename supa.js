@@ -249,6 +249,9 @@
     async can(what) { await boot(); return NS === 'ledger' ? has('ledger') : anyW(); },
     async perms() { await boot(); return perms(); },
     async id() { await boot(); return SESSION ? SESSION.uid : null; },
+    // App 通知：登记 / 取消这台手机的暗号（notify.sql）
+    async notifReg(tok) { await boot(); if (!SESSION || NS !== 'shop') throw new Error('not signed in'); await API.rpc('notif_register', { p_tok: tok }); },
+    async notifUnreg(tok) { await boot(); if (!API) return; await API.rpc('notif_unregister', { p_tok: tok }); },
     async profiles(ids) {
       await boot(); const out = {};
       try { const ms = await API.members(); for (const m of ms) if (!ids || ids.includes(m.uid)) out[m.uid] = { name: m.name || (m.email ? String(m.email).split('@')[0] : '（没名字）') }; } catch (e) {}

@@ -1060,6 +1060,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     <button id="setlang" class="noi18n" type="button">🌐 语言：中文 · 换成 Español</button>
     <button id="pplbtn" type="button" hidden>人员</button>
     <button id="bakbtn" type="button" hidden>备份</button>
+    <button id="notibtn" type="button" hidden>🔔 通知</button>
     <button id="apkbtn" type="button" hidden>📱 下载安卓 App</button>
     </div>
   </div>
@@ -2960,6 +2961,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     $('bakbtn').hidden = !(IS_OWNER && db) || BLEDGER; if (IS_OWNER) bakLabel();
     $('qrbtn').hidden = !db || BLEDGER;
     $('plbtn').hidden = !(db && canWrite) || BLEDGER;
+    try { notiUI(); } catch (e) {}
     $('apvbtn').hidden = !P('apv') || BLEDGER; if (BSHOP && IS_OWNER && db) watchCostQ();
     $('pplbtn').hidden = !(IS_OWNER && db) || BLEDGER; if (IS_OWNER && !BLEDGER) watchNick();
     document.body.classList.toggle('ledger', BLEDGER);
@@ -5911,7 +5913,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('ordbtn').addEventListener('click', openOrd);
   $('ohbtn').addEventListener('click', () => { $('ohp').hidden = false; try { watchOH(); } catch (e) {} renderOH(); });
   $('ohback').addEventListener('click', () => { $('ohp').hidden = true; });
-  const SET_IDS = ['setlang', 'pplbtn', 'bakbtn', 'apkbtn'];
+  const SET_IDS = ['setlang', 'pplbtn', 'bakbtn', 'notibtn', 'apkbtn'];
   if (window.APP_LANG === 'es') $('setlang').textContent = '🌐 Idioma: Español · cambiar a 中文';
   $('setlang').addEventListener('click', () => { try { localStorage.setItem('lang', window.APP_LANG === 'es' ? 'zh' : 'es'); } catch (e) {} location.reload(); });
   function setInset(on) { $('rolebar').classList.toggle('inset', !!on); }
@@ -5919,7 +5921,7 @@ h1 #htitle::after { content: "."; color: var(--brand); }
   $('setbtn').addEventListener('click', () => setInset(true));
   $('setret').addEventListener('click', () => setInset(false));
   $('menubtn').addEventListener('click', (ev) => { ev.stopPropagation(); if ($('menu').hidden && IS_OWNER) menuDot(); setMenu($('menu').hidden); });
-  document.addEventListener('click', (ev) => { if ($('menu').hidden) return; const b = ev.target.closest('#menu button'); if (b && b.id !== 'nickbtn' && b.id !== 'nicksave' && b.id !== 'setbtn' && b.id !== 'setret' && b.id !== 'setlang') { setMenu(false); return; } if (!ev.target.closest('#menu')) setMenu(false); });
+  document.addEventListener('click', (ev) => { if ($('menu').hidden) return; const b = ev.target.closest('#menu button'); if (b && b.id !== 'nickbtn' && b.id !== 'nicksave' && b.id !== 'setbtn' && b.id !== 'setret' && b.id !== 'setlang' && b.id !== 'notibtn') { setMenu(false); return; } if (!ev.target.closest('#menu')) setMenu(false); });
   // ---- 扫码开单：摄像头一直开着，读到编码就加进当前这一单；图库里有的用图库，没有的加临时新款 ----
   const SC = { pend: '', n: 0, stream: null, timer: 0, atimer: 0, last: new Map(), det: null, bar: false, ai: false };
   let BCM = {}; try { BCM = JSON.parse(localStorage.getItem('bc_map') || '{}') || {}; } catch (e) {}
@@ -6052,6 +6054,35 @@ h1 #htitle::after { content: "."; color: var(--brand); }
     gunToast(newer ? `${mine}，最新是 ${v.name}。点“更新”用手机浏览器下载，下载完点一下安装包就能装上（会覆盖旧版，数据不丢）` : `${mine}，已经是最新版了。`, false, newer ? [['更新', () => apkGet(v.code)], ['以后再说', () => {}]] : null);
     if (newer) clearTimeout(gunTT);
   }
+  // ---- 通知（App 关着也提醒老板 / 有审批权限的人：别人新上传的图等确认、待审批有新的、有人申请删除）----
+  // 手机每隔大约 15 分钟问一次数据库“现在有几条”（notify.sql），比上次多了就弹通知
+  let notiOn = null; // null：还不知道 / 'old'：旧版 App 没这个功能
+  const notiWho = () => !BLEDGER && !!db && !!ME && ME !== 'noid' && (IS_OWNER || PERMS.has('apv'));
+  async function notiUI() {
+    const b = $('notibtn'); if (!b) return;
+    if (!IN_APP || !notiWho()) { b.hidden = true; return; }
+    if (notiOn === null) { try { const r = await NOCR.notifyState(); notiOn = !!(r && r.on); } catch (e) { notiOn = 'old'; } }
+    b.textContent = notiOn === true ? '🔔 通知：已打开' : '🔔 通知：没打开'; b.hidden = false;
+  }
+  $('notibtn').addEventListener('click', async () => {
+    const b = $('notibtn'); if (b.disabled) return;
+    if (notiOn === 'old' || !NOCR) { gunToast('这个版本的 App 还不能开通知，在“设置 → App 更新”里更新后就能开', true); return; }
+    b.disabled = true;
+    try {
+      if (notiOn === true) {
+        const r = await NOCR.notifyOff(); try { if (r && r.tok) await userNs.notifUnreg(r.tok); } catch (e) {}
+        notiOn = false; gunToast('通知关了。');
+      } else {
+        const r = await NOCR.notifyOn({ url: (window.SUPA_CFG || {}).url || '', key: (window.SUPA_CFG || {}).key || '', lang: window.APP_LANG === 'es' ? 'es' : 'zh' });
+        if (!r || !r.granted) { try { await NOCR.notifyOff(); } catch (e) {} gunToast('手机没允许这个 App 发通知。可以到手机的“设置 → 应用 → 家有老墨 → 通知”里打开，再回来点一次。', true, [['知道了', () => {}]]); }
+        else {
+          try { await userNs.notifReg(r.tok); notiOn = true; gunToast('通知打开了：别人上传了新图、待审批有新的、有人申请删除时会提醒你。App 关着也会提醒，可能晚十几分钟。', false, [['知道了', () => {}]]); }
+          catch (e) { try { await NOCR.notifyOff(); } catch (e2) {} gunToast(/notif_register|function|404|PGRST/i.test(String((e && e.message) || e)) ? '数据库还没加通知的设置：要先在 Supabase 运行一次 notify.sql，再回来点一次。' : '没打开成功，请检查网络后再试。', true, [['知道了', () => {}]]); }
+        }
+      }
+    } catch (e) { gunToast('没弄好，请再试一次。', true); }
+    b.disabled = false; notiUI();
+  });
   $('apkbtn').addEventListener('click', () => { if (IN_APP) { appUpdPanel(); return; } const a = document.createElement('a'); a.href = 'app/jiayoulaomo.apk?v=' + ((apkVer && apkVer.code) || ''); a.download = 'jiayoulaomo.apk'; document.body.appendChild(a); a.click(); a.remove(); });
   // App 里：网站上有更新的安装包时提醒一次
   // 安装包放在另一个网址（GitHub 原文件）：App 遇到别的网址会交给手机浏览器打开，浏览器把新安装包下载下来，点一下就能装（旧版 App 也行）
