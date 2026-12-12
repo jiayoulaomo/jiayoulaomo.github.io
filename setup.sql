@@ -180,10 +180,10 @@ insert into storage.buckets (id, name, public) values ('assets', 'assets', true)
   on conflict (id) do update set public = true;
 drop policy if exists assets_read on storage.objects;
 drop policy if exists assets_upd on storage.objects;
-create policy assets_read on storage.objects for select using (bucket_id = 'assets');
-create policy assets_upd on storage.objects for update to authenticated
-  using (bucket_id = 'assets' and (public.my_perms() && public.write_perms() or 'owner' = any(public.my_perms())))
-  with check (bucket_id = 'assets' and (public.my_perms() && public.write_perms() or 'owner' = any(public.my_perms())));
+-- 图片网址谁都能打开（公开的桶不看这条规则）；但“列出所有图片”只给有改动权限的人。
+-- 网页上传从不覆盖旧图，所以不给任何人“改已有图片”的权限（免得有人把别的款的图换掉）。
+create policy assets_read on storage.objects for select to authenticated
+  using (bucket_id = 'assets' and (public.my_perms() && public.write_perms() or 'owner' = any(public.my_perms())));
 drop policy if exists assets_up on storage.objects;
 drop policy if exists assets_del on storage.objects;
 create policy assets_up on storage.objects for insert to authenticated
