@@ -13,11 +13,11 @@ button.g{background:#fff;color:#1d2024;border:1px solid #d5d7db}button:disabled{
 <form id="f" hidden><input id="em" type="email" autocomplete="username" placeholder="邮箱"><input id="pw" type="password" autocomplete="current-password" placeholder="密码"><button id="go" type="submit">登录</button><button id="gg" class="g" type="button">用 Google 登录</button></form>
 <p id="st"></p></div>
 <script src="config.js?v=1"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script>
 (function () {
   'use strict';
-  const V = '5793af523c';
+  const V = 'fc54ecf374';
   const $ = (id) => document.getElementById(id);
   const say = (t) => { $('msg').textContent = t; };
   const err = (t) => { $('st').textContent = t || ''; };

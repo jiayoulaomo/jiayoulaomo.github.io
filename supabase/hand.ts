@@ -55,8 +55,8 @@ Deno.serve(async (req) => {
   // 网页带什么请求头都放行（新版 supabase-js 会多带几个）
   const ask = req.headers.get('access-control-request-headers'); if (ask) CORS = { ...CORS, 'Access-Control-Allow-Headers': ask };
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  // 浏览器直接打开（GET）：看看 key 能不能用、会用哪几个模型（不显示 key）
-  if (req.method === 'GET') { if (!KEY) return out({ error: 'nokey' }); try { return out({ ok: true, models: await models() }); } catch (_e) { return out({ error: 'models' }); } }
+  // 浏览器直接打开（GET）：只说后台在不在，不说用哪个模型、不显示 key
+  if (req.method === 'GET') return out(KEY ? { ok: true } : { error: 'nokey' });
   if (req.method !== 'POST') return out({ error: 'method' }, 405);
   if (!KEY) return out({ error: 'nokey' }, 500);
   // 是不是网站里登录的人、在不在人员名单里
@@ -65,9 +65,11 @@ Deno.serve(async (req) => {
     const u = await fetch(base + '/auth/v1/user', { headers: { authorization: auth, apikey } });
     if (!u.ok) return out({ error: 'login' }, 401);
     const uid = (await u.json()).id;
-    const m = await fetch(base + '/rest/v1/members?select=uid&uid=eq.' + encodeURIComponent(uid), { headers: { authorization: auth, apikey } });
+    const m = await fetch(base + '/rest/v1/members?select=uid,is_owner,perms&uid=eq.' + encodeURIComponent(uid), { headers: { authorization: auth, apikey } });
     const rows = m.ok ? await m.json() : [];
-    if (!Array.isArray(rows) || !rows.length) return out({ error: 'member' }, 403);
+    // 自己注册的人也会进人员名单，所以还要老板给过至少一个权限才让用（免得陌生人把免费次数用光）
+    const r0 = Array.isArray(rows) && rows[0];
+    if (!r0 || !(r0.is_owner || (Array.isArray(r0.perms) && r0.perms.length))) return out({ error: 'member' }, 403);
   } catch (_e) { return out({ error: 'login' }, 401); }
   let img = '', mode = '', ex = '';
   try { const b = await req.json(); img = String(b.img || ''); mode = String(b.mode || ''); ex = String(b.ex || '').slice(0, 300); } catch (_e) {}
