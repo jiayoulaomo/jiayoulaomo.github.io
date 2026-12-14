@@ -1,0 +1,17 @@
+{
+  "appId": "mx.jiayoulaomo.app",
+  "appName": "ora",
+  "webDir": "www",
+  "server": {
+    "url": "https://jiayoulaomo.github.io/",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "jiayoulaomo.github.io",
+      "*.supabase.co"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

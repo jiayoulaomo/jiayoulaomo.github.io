@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f6656"><meta name="robots" content="noindex,nofollow"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Ora</title>
+<style>
+body{margin:0;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;background:#f4f5f7;color:#1d2024;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.box{background:#fff;border-radius:14px;box-shadow:0 2px 16px rgba(0,0,0,.08);padding:28px 24px;width:min(340px,88vw)}
+h1{font-size:20px;margin:0 0 6px}p{color:#676c73;margin:0 0 16px;line-height:1.5}
+input{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:1px solid #d5d7db;border-radius:9px;margin:0 0 10px}
+html{-webkit-tap-highlight-color:transparent}
+button{width:100%;font:inherit;font-weight:600;padding:11px;border:0;border-radius:9px;background:#ff5a2c;color:#fff;margin:0 0 10px;cursor:pointer}
+button.g{background:#fff;color:#1d2024;border:1px solid #d5d7db}button:disabled{opacity:.6}
+#st{min-height:1.4em;color:#b3261e;font-size:13px;margin:0}
+</style></head><body>
+<div class="box" id="box"><h1>Ora</h1><p id="msg">正在打开…</p>
+<form id="f" hidden><input id="em" type="email" autocomplete="username" placeholder="邮箱"><input id="pw" type="password" autocomplete="current-password" placeholder="密码"><button id="go" type="submit">登录</button><button id="gg" class="g" type="button">用 Google 登录</button></form>
+<p id="st"></p></div>
+<script src="config.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+(function () {
+  'use strict';
+  const V = '223c34cb31';
+  const $ = (id) => document.getElementById(id);
+  const say = (t) => { $('msg').textContent = t; };
+  const err = (t) => { $('st').textContent = t || ''; };
+  const C = window.SUPA_CFG || {};
+  if (!window.supabase || !C.url) { say('打不开，请检查网络后刷新。'); return; }
+  const sb = window.supabase.createClient(C.url, C.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+  async function open(keyB64) {
+    say('正在打开…');
+    const r = await fetch('ledger.enc?v=' + V, { cache: 'force-cache' });
+    if (!r.ok) throw new Error('net');
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const key = await crypto.subtle.importKey('raw', b64(keyB64), 'AES-GCM', false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12));
+    const html = new TextDecoder().decode(plain);
+    try { sb.auth.stopAutoRefresh(); } catch (e) {}
+    document.open(); document.write(html); document.close();
+  }
+
+  function showLogin(t) {
+    say(t || '这个页面要先登录。'); $('f').hidden = false;
+    $('f').onsubmit = async (e) => {
+      e.preventDefault(); err(''); $('go').disabled = true;
+      try { const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value }); if (error) throw error; location.reload(); }
+      catch (x) { err('邮箱或密码不对，请再试。'); $('go').disabled = false; }
+    };
+    $('gg').onclick = async () => {
+      const N = window.Capacitor, P = N && N.isNativePlatform && N.isNativePlatform() && N.Plugins ? N.Plugins.JylOcr : null;
+      if (!P) { sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); return; }
+      err('');
+      try { const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'mx.jiayoulaomo.app://login?to=ledger.html', skipBrowserRedirect: true } }); if (r.error) throw r.error; await P.openAuth({ url: r.data.url }); say('在打开的页面里选你的 Google 账号，选好会自动回到 App。'); }
+      catch (x) { err('App 要更新到 1.0.16 或更新的版本才能用 Google 登录。现在可以先用邮箱登录。'); }
+    };
+  }
+
+  async function start() {
+    const h = /[#&]k=([A-Za-z0-9+/=]+)/.exec(location.hash);
+    if (h) { history.replaceState(null, '', location.pathname + location.search); return open(h[1]); }
+    const { data } = await sb.auth.getSession();
+    const u = data && data.session && data.session.user;
+    if (!u) return showLogin();
+    const ck = 'lk|' + u.id;
+    let k = null;
+    try {
+      const q = await sb.from('docs').select('data').eq('ns', 'ledger').eq('col', '_k').eq('id', 'k').maybeSingle();
+      if (q.error) throw q.error;
+      k = q.data && q.data.data && q.data.data.k;
+      if (k) { try { localStorage.setItem(ck, k); } catch (e) {} } else { try { localStorage.removeItem(ck); } catch (e) {} }
+    } catch (e) { // 没网时用这台手机上次存下的
+      try { k = localStorage.getItem(ck); } catch (x) { k = null; }
+      if (!k) { say('连不上网，请联网后刷新。'); return; }
+    }
+    if (!k) {
+      say('这个账号没有打开这个页面的权限。');
+      const o = document.createElement('button'); o.className = 'g'; o.textContent = '换个账号登录';
+      o.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+      $('box').insertBefore(o, $('st'));
+      return;
+    }
+    await open(k);
+  }
+  start().catch(() => say('打不开，请刷新再试。'));
+})();
+</script>
+</body></html>

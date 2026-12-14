@@ -1,0 +1,2 @@
+det.onnx / rec.onnx / en_dict.txt: PaddleOCR PP-OCRv3 (en) models, Apache License 2.0, https://github.com/PaddlePaddle/PaddleOCR
+ONNX conversion from https://github.com/Kazuhito00/PaddleOCR-ONNX-Sample (Apache License 2.0)

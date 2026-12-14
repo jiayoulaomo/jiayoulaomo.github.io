@@ -1,0 +1,93 @@
+# 家有老墨 安卓 App：appsrc/ 有改动就自动打包，打好的安装包放到 app/jiayoulaomo.apk（网站上的“下载安卓 App”就是它）
+name: Android App
+on:
+  push:
+    branches: [main]
+    paths: ['appsrc/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-app
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build APK
+        working-directory: appsrc
+        env:
+          KS_PASS: ${{ secrets.APK_KEY_PASS }}
+          VC: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          {
+            test -n "$KS_PASS" || { echo "缺少 APK_KEY_PASS（GitHub 仓库设置 → Secrets → Actions 里加上）"; exit 1; }
+            echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"; ls "$ANDROID_HOME" || true
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            # 第一次打包：用你设的密码（APK_KEY_PASS）生成签名钥匙，加密后存进仓库；以后每次都用同一把钥匙，App 才能覆盖更新
+            if [ ! -f release.p12.enc ]; then
+              keytool -genkeypair -keystore /tmp/new.p12 -storetype PKCS12 -alias jyl -keyalg RSA -keysize 2048 -validity 12000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Jiayou Laomo, O=Jiayou Laomo, C=MX"
+              openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/new.p12 -out release.p12.enc -pass env:KS_PASS
+              rm -f /tmp/new.p12
+            fi
+            npm install --no-audit --no-fund
+            npx cap add android
+            python3 patch_android.py
+            npx cap sync android
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in release.p12.enc -out android/app/release.p12 -pass env:KS_PASS
+            cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon --stacktrace
+          } 2>&1 | tee /tmp/build.log
+      - name: Publish test APK
+        # appsrc/CHANNEL 写着 test：只放到 app/test/（测试版），不动 app/version.json，大家的 App 不会提示更新
+        if: hashFiles('appsrc/CHANNEL') != ''
+        run: |
+          if [ "$(tr -d '[:space:]' < appsrc/CHANNEL)" != "test" ]; then echo "CHANNEL 不是 test"; exit 1; fi
+          mkdir -p app/test
+          rm -f app/test/*.apk
+          cp appsrc/android/app/build/outputs/apk/release/app-release.apk "app/test/jiayoulaomo-test-1.0.${{ github.run_number }}.apk"
+          cp appsrc/android/app/build/outputs/apk/release/app-release.apk app/test/jiayoulaomo-test.apk
+          printf '{"code": %s, "name": "1.0.%s", "at": "%s", "file": "jiayoulaomo-test-1.0.%s.apk"}\n' "${{ github.run_number }}" "${{ github.run_number }}" "$(date -u +%FT%TZ)" "${{ github.run_number }}" > app/test/version.json
+          rm -f app/build-log.txt
+          git config user.name "jiayoulaomo-bot"
+          git config user.email "jiayoulaomo-bot@users.noreply.github.com"
+          git add app/test appsrc/release.p12.enc
+          git add -u app || true
+          git commit -m "安卓 App 测试版 1.0.${{ github.run_number }}"
+          ok=0; for i in 1 2 3; do git pull --rebase --autostash && git push && { ok=1; break; }; sleep 5; done; test $ok = 1
+      - name: Publish APK
+        if: hashFiles('appsrc/CHANNEL') == ''
+        run: |
+          mkdir -p app
+          cp appsrc/android/app/build/outputs/apk/release/app-release.apk app/jiayoulaomo.apk
+          # 带版本号的文件名（下载到手机里一看就知道是哪一版）；内容跟 jiayoulaomo.apk 一样，仓库只存一份
+          rm -f app/jiayoulaomo-1.0.*.apk
+          cp app/jiayoulaomo.apk "app/jiayoulaomo-1.0.${{ github.run_number }}.apk"
+          printf '{"code": %s, "name": "1.0.%s", "at": "%s", "size": %s, "file": "jiayoulaomo-1.0.%s.apk"}\n' "${{ github.run_number }}" "${{ github.run_number }}" "$(date -u +%FT%TZ)" "$(stat -c%s app/jiayoulaomo.apk)" "${{ github.run_number }}" > app/version.json
+          rm -f app/build-log.txt
+          git config user.name "jiayoulaomo-bot"
+          git config user.email "jiayoulaomo-bot@users.noreply.github.com"
+          git add app/jiayoulaomo.apk "app/jiayoulaomo-1.0.${{ github.run_number }}.apk" app/version.json appsrc/release.p12.enc
+          git add -u app || true
+          git commit -m "安卓 App 1.0.${{ github.run_number }}"
+          ok=0; for i in 1 2 3; do git pull --rebase --autostash && git push && { ok=1; break; }; sleep 5; done; test $ok = 1
+      - name: Save build log on failure
+        if: failure()
+        run: |
+          mkdir -p app
+          { echo "失败：run ${{ github.run_number }} $(date -u +%FT%TZ)"; tail -n 400 /tmp/build.log 2>/dev/null; } > app/build-log.txt
+          tail -n 60 app/build-log.txt
+          git config user.name "jiayoulaomo-bot"
+          git config user.email "jiayoulaomo-bot@users.noreply.github.com"
+          git add app/build-log.txt
+          git commit -m "安卓 App 打包失败的记录 ${{ github.run_number }}" || true
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done || echo "存不回仓库（可能是仓库设置里 Actions 没有写权限）"
+          exit 0
