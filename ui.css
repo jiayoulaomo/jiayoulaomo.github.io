@@ -194,7 +194,7 @@ body.ui #acctp .btn.link { justify-self: start; padding: 4px 0; min-height: 0; }
 body.ui #scan { background: #0b0c0e; }
 body.ui #scan #scv { object-fit: cover; min-height: 54vh; }
 body.ui #scx { left: 12px; right: auto; top: calc(12px + env(safe-area-inset-top, 0px)); height: 40px; padding: 0 16px 0 12px; border-radius: 999px; background: rgba(18,19,22,.55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font: 600 15px var(--font-body); letter-spacing: .02em; }
-body.ui #scan .scbox { left: 8%; right: 8%; top: 22%; height: 15%; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,.42); }
+body.ui #scan .scbox { left: 8%; right: 8%; top: 25.75%; height: 7.5%; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,.42); }
 body.ui #scan .scbox.ready { --ac: #3ddc84; }
 body.ui #scan .scbar { background: #15171a; border-radius: 24px 24px 0 0; margin-top: -24px; padding: 14px 14px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 10px; box-shadow: 0 -10px 30px rgba(0,0,0,.35); }
 body.ui #scan .scbar::before { content: ""; justify-self: center; width: 36px; height: 4px; border-radius: 2px; background: #3a3e44; margin: -4px 0 2px; }
