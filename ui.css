@@ -160,7 +160,7 @@ body.ui .btn.primary { background: var(--brand); color: var(--brand-fg); border-
 body.ui #whoami.uioff { display: none; }
 .uish .go { position: sticky; bottom: 0; box-shadow: 0 -10px 0 var(--panel), 0 10px 0 var(--panel); }
 /* 开单：不要共享清点；确认出库第一下变色；往左滑删除 */
-body.ui #oshare, body.ui #oshh, body.ui .oline.ordl .chk { display: none !important; }
+body.ui #oshare, body.ui #oshh { display: none !important; }
 body.ui .oline.ordl.ck { background: var(--bg); }
 body.ui .oline.ordl .ofoot > .x { display: none; }
 body.ui .oline.ordl .ofoot:has(> .x:only-child) { display: none; }
