@@ -115,8 +115,14 @@
       try { SESSION = await API.session(); } catch (e) { SESSION = null; }
       if (SESSION) { // 自己的权限：联网时记一份，没网时用记下的
         const k = 'me|' + SESSION.uid;
-        try { ME_ROW = await API.me(SESSION.uid); try { localStorage.setItem(k, JSON.stringify(ME_ROW)); } catch (e) {} }
-        catch (e) { try { ME_ROW = JSON.parse(localStorage.getItem(k) || 'null'); } catch (x) { ME_ROW = null; } }
+        let old = null; try { old = JSON.parse(localStorage.getItem(k) || 'null'); } catch (x) { old = null; }
+        const fetchMe = API.me(SESSION.uid).then((row) => { try { localStorage.setItem(k, JSON.stringify(row)); } catch (e) {} return row; });
+        if (old) { // 手机里记着上次的权限：先用它马上打开，后台再核对；权限变了就重新打开一次
+          ME_ROW = old;
+          fetchMe.then((row) => { const sig = (r) => JSON.stringify(r ? [!!r.is_owner, (r.perms || []).slice().sort()] : null); if (sig(row) !== sig(old)) location.reload(); else ME_ROW = row; }).catch(() => {});
+        } else {
+          try { ME_ROW = await fetchMe; } catch (e) { ME_ROW = null; }
+        }
       }
       if (API.onAuth) API.onAuth((ev) => { if ((ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED') && SESSION && SESSION.stale) { SESSION.stale = false; location.reload(); return; } if (ev === 'SIGNED_IN' && !SESSION) location.reload(); if (ev === 'SIGNED_OUT' && SESSION) location.reload(); });
       startRealtime();
@@ -133,7 +139,7 @@
     let p = null;
     const open = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('laomo-cache', 1); r.onupgradeneeded = () => r.result.createObjectStore('cols'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
     const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('cols', mode), st = t.objectStore('cols'), r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
-    return { get: (k) => tx('readonly', (st) => st.get(k)).catch(() => null), put: (k, v) => tx('readwrite', (st) => st.put(v, k)).catch(() => {}), clear: () => tx('readwrite', (st) => st.clear()).catch(() => {}) };
+    return { get: (k) => tx('readonly', (st) => st.get(k)).catch(() => null), put: (k, v) => tx('readwrite', (st) => st.put(v, k)).catch(() => {}), clear: () => tx('readwrite', (st) => st.clear()).catch(() => {}), del: (k) => tx('readwrite', (st) => st.delete(k)).catch(() => {}) };
   })();
   const ckey = (col) => (SESSION ? SESSION.uid : 'anon') + '|' + NS + '|' + col;
   const saveT = new Map();
@@ -163,18 +169,29 @@
   }
   function load(col) {
     const st = colSt(col);
-    if (!st.loading) st.loading = API.listCol(NS, col).then((rows) => {
+    if (!st.loading) {
+      let fresh = false;
+      if (!st.ready) IDB.get(ckey(col)).then((c) => { // 先拿手机里存的显示出来，不用等网；网上的到了再换成最新的
+        if (fresh || st.ready || !c || !c.rows) return;
+        st.map = new Map(c.rows); st.ready = true; st.early = true; emit(col);
+      }).catch(() => {});
+      st.loading = API.listCol(NS, col).then((rows) => {
+      fresh = true; st.early = false;
       st.map = new Map(rows.map((r) => [r.id, r.data])); st.ready = true; st.cachedAt = '';
       saveCache(col); if (offAt) offBar();
     }).catch(async (e) => {
       st.loading = null;
       const m = String((e && e.message) || e || '');
-      if (!/fetch|network|Failed|timeout|abort|load/i.test(m) && navigator.onLine) throw e; // 不是没网，是别的错（比如没权限）
+      if (!/fetch|network|Failed|timeout|abort|load/i.test(m) && navigator.onLine) { // 不是没网，是别的错（比如没权限）：存的旧数据也不能再给人看
+        fresh = true; if (st.early) { st.early = false; st.ready = false; st.map = new Map(); } IDB.del(ckey(col)); throw e;
+      }
+      fresh = true; st.early = false;
       const c = await IDB.get(ckey(col));
       if (!c) throw e;
       st.map = new Map(c.rows); st.ready = true; st.cachedAt = c.at; if (!offAt || c.at < offAt) offAt = c.at; offBar();
       clearTimeout(retryT); retryT = setTimeout(refreshAll, 20000);
     });
+    }
     return st.loading;
   }
   const mkDoc = (id, d) => ({ id, exists: d !== undefined && d !== null, data: () => (d === undefined || d === null ? undefined : clone(d)), metadata: { fromCache: false, hasPendingWrites: false } });
@@ -183,9 +200,9 @@
     clearTimeout(st.t);
     st.t = setTimeout(() => {
       const docs = [...st.map].map(([id, d]) => mkDoc(id, d));
-      const snap = { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: !!st.cachedAt, hasPendingWrites: false }, docChanges: () => [] };
+      const snap = { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: !!(st.cachedAt || st.early), hasPendingWrites: false }, docChanges: () => [] };
       for (const f of [...st.subs]) { try { f(snap); } catch (e) { console.error(e); } }
-      if (!st.cachedAt) saveCache(col);
+      if (!st.cachedAt && !st.early) saveCache(col);
     }, 20);
   }
   let rtFirst = true;
@@ -212,7 +229,7 @@
       id, path,
       async get() {
         await boot(); const st = COLS.get(colPath);
-        if (st && st.ready) return mkDoc(id, st.map.get(id));
+        if (st && st.ready && !st.early) return mkDoc(id, st.map.get(id));
         try { return mkDoc(id, await API.getDoc(NS, colPath, id)); } catch (e) { throw errOf(e); }
       },
       async set(data) {
@@ -260,7 +277,7 @@
       limit(n) { return colRef(col, { w: q.w, o: q.o, l: n }); },
       async get() {
         await boot(); const st = colSt(col);
-        try { if (!st.ready) await load(col); } catch (e) { throw errOf(e); }
+        try { if (!st.ready || st.early) await load(col); } catch (e) { throw errOf(e); }
         const docs = [...st.map].map(([id, d]) => mkDoc(id, d));
         return wrap({ docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: () => [] });
       },
