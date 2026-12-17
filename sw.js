@@ -1,5 +1,5 @@
 // 离线缓存：图库原图、上传的照片、识别程序存在手机里；网页本身优先拿最新的
-const V = 'v70';
+const V = 'v71';
 const IMG = 'imgs-v1', BLOBS = 'blobs-v1', LIB = 'lib-v1', SHELL = 'shell-' + V;
 const SHELL_FILES = ['./', 'index.html', 'ledger.html', 'ledger.enc', 'index.enc', 'config.js', 'supa.js', 'ocr.js', 'vis.js', 'acct.js', 'app.js', 'ui.css', 'ui.js', 'i18n.js', 'i18n-es.js', 'data.json', 'tags.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
