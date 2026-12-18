@@ -100,7 +100,7 @@ body.ui .info .stk.out { color: var(--accent); }
 body.ui .more { border-radius: 14px; background: var(--panel); box-shadow: var(--sh); border: 0; }
 
 /* ---------- 底部栏：图库 / 开单 / 我的 ---------- */
-#uinav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 14; background: color-mix(in srgb, var(--panel) 94%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px)); }
+#uinav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 14; background: color-mix(in srgb, var(--panel) 94%, transparent); border-top: 1px solid var(--line); padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px)); }
 #uinav > div { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: end; }
 #uinav button { display: flex; flex-direction: column; align-items: center; gap: 3px; font: 600 12px var(--font-body); color: var(--muted); padding: 4px 0; position: relative; background: none; border: 0; cursor: pointer; }
 #uinav button svg { display: block; }
@@ -115,7 +115,7 @@ body.ui .more { border-radius: 14px; background: var(--panel); box-shadow: var(-
 body.ui #ordbtn.fab { display: none !important; }
 
 /* ---------- 全屏页标题栏 ---------- */
-body.ui .sheet-bar { background: color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: none; border-bottom: 0; padding-block: 10px; }
+body.ui .sheet-bar { background: color-mix(in srgb, var(--bg) 94%, transparent); box-shadow: none; border-bottom: 0; padding-block: 10px; }
 body.ui .sheet-bar .t { font: 800 20px var(--font-body); letter-spacing: -.01em; }
 body.ui .sheet-bar > .btn:first-child { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; font-size: 0; border: 0; background: transparent; box-shadow: none; }
 body.ui .sheet-bar > .btn:first-child::before { width: 24px; height: 24px; }
@@ -128,7 +128,7 @@ body.ui .btn.primary { background: var(--brand); color: var(--brand-fg); border-
 /* ---------- 我的 ---------- */
 #mep { z-index: 13; padding-bottom: calc(var(--navh) + 30px + env(safe-area-inset-bottom, 0px)); }
 #mep .finder-body { max-width: 640px; gap: 0; padding-top: 6px; }
-#mep .mh { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); padding: 14px max(16px, env(safe-area-inset-left, 0px)) 8px; max-width: 640px; margin: 0 auto; box-sizing: border-box; }
+#mep .mh { position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 94%, transparent); padding: 14px max(16px, env(safe-area-inset-left, 0px)) 8px; max-width: 640px; margin: 0 auto; box-sizing: border-box; }
 #mep .mh h2 { margin: 0; font: 800 22px var(--font-body); letter-spacing: -.02em; }
 #mep .prof { background: var(--panel); border-radius: var(--r-lg); box-shadow: var(--sh); padding: 14px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 #mep .prof .av { width: 54px; height: 54px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); display: grid; place-items: center; font: 800 21px var(--font-body); flex: none; }
@@ -181,7 +181,7 @@ body.ui #whtabs.uitiles button[aria-pressed="true"] { background: var(--brand); 
 body.ui #whtabs.uitiles button[aria-pressed="true"] .uiti { background: color-mix(in srgb, #fff 22%, transparent); color: inherit; }
 /* 登录、账号页：头部跟其他页一样（左上角一个返回箭头、大标题），卡片无边框 */
 body.ui #acctp { background: var(--bg); }
-body.ui #acctp .bar { background: color-mix(in srgb, var(--bg) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 0; padding-block: 10px; }
+body.ui #acctp .bar { background: color-mix(in srgb, var(--bg) 94%, transparent); border-bottom: 0; padding-block: 10px; }
 body.ui #acctp .bar b { font: 800 20px var(--font-body); letter-spacing: -.01em; }
 body.ui #acctp .bar > .btn:first-child { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; font-size: 0; border: 0; background: transparent; box-shadow: none; display: inline-flex; align-items: center; justify-content: center; }
 body.ui #acctp .bar > .btn:first-child::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m14.5%2018-6-6%206-6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.9'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m14.5%2018-6-6%206-6'/%3E%3C/svg%3E") center / contain no-repeat; }
