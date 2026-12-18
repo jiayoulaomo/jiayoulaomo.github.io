@@ -63,6 +63,7 @@
       async ping() { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000); try { const r = await sb.from('docs').select('id').limit(1).abortSignal(c.signal); if (r.error && /fetch|network|abort/i.test(String(r.error.message))) throw r.error; } finally { clearTimeout(t); } },
       async members() { const r = await sb.rpc('members_full'); if (!r.error && Array.isArray(r.data) && r.data.length) return r.data; return chk(await sb.from('members').select('uid,name,is_owner,perms,at').order('at')) || []; }, // 邮箱只有老板拿得到
       async rpc(name, args) { return chk(await sb.rpc(name, args)); },
+      async tok() { const r = await sb.auth.getSession(); return (r && r.data && r.data.session && r.data.session.access_token) || ''; },
       async upload(name, blob) { chk(await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'application/octet-stream', cacheControl: '31536000', upsert: false })); },
       async removeAsset(name) { try { await sb.storage.from('assets').remove([name]); } catch (e) {} },
       async signIn(email, pw) { chk(await sb.auth.signInWithPassword({ email, password: pw })); },
