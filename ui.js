@@ -61,12 +61,20 @@
       sort.addEventListener('change', st); st();
       new MutationObserver(st).observe(sort, { childList: true, subtree: true, attributes: true });
     }
+    const W = window.WHO_UI;
     const upd = () => {
-      const n = (cat.value ? 1 : 0) + (br.value ? 1 : 0);
+      const wk = W ? W.get() : [];
+      const n = (wk.length ? 1 : 0) + (cat.value ? 1 : 0) + (br.value ? 1 : 0);
       fbtn.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>筛选</span>` + (n ? `<b>${n}</b>` : '');
       fbtn.classList.toggle('on', n > 0);
       if (ftags) {
         ftags.textContent = '';
+        if (wk.length) {
+          const t = el('button', 'uiftag'); t.type = 'button'; t.textContent = W.list().filter(([k]) => wk.includes(k)).map(([, l]) => l).join('+');
+          t.setAttribute('aria-label', '去掉 ' + t.textContent);
+          t.addEventListener('click', () => { W.set([]); upd(); });
+          ftags.appendChild(t);
+        }
         for (const s of [cat, br]) if (s.value) {
           const t = el('button', 'uiftag'); t.type = 'button'; t.textContent = optText(s.options[s.selectedIndex]);
           t.setAttribute('aria-label', '去掉 ' + t.textContent);
@@ -76,11 +84,13 @@
       }
     };
     for (const s of [cat, br]) { s.addEventListener('change', upd); new MutationObserver(upd).observe(s, { childList: true }); }
+    document.addEventListener('whochange', upd);
     upd();
   }
   function openFilter() {
     const cat = $('catSel'), br = $('brandSel');
     let pc = cat.value, pb = br.value;
+    const W = window.WHO_UI; let pw = new Set(W ? W.get() : []);
     const bg = el('div', 'uish-bg'), sh = el('div', 'uish'); sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', '筛选');
     const close = () => { bg.remove(); sh.remove(); document.removeEventListener('keydown', esc, true); };
     const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
@@ -96,16 +106,23 @@
         }
         sh.appendChild(w);
       };
+      if (W) { // 男士 / 女士 / 小孩：可以多选，不选就是全部
+        const h = el('div', 'fs'); h.append(el('b', '', ''), el('small', '', '')); h.firstChild.textContent = '男士 / 女士 / 小孩'; h.lastChild.textContent = '可以多选，不选就是全部'; sh.appendChild(h);
+        const w = el('div', 'pw');
+        for (const [k, l] of W.list()) { const b = el('button'); b.type = 'button'; b.textContent = l; b.setAttribute('aria-pressed', String(pw.has(k))); b.addEventListener('click', () => { if (pw.has(k)) pw.delete(k); else pw.add(k); draw(); }); w.appendChild(b); }
+        sh.appendChild(w);
+      }
       group('分类', '按衣服种类', cat, pc, (v) => { pc = v; });
       group('牌子', '按牌子', br, pb, (v) => { pb = v; }, 'bl');
       const go = el('button', 'go'); go.type = 'button'; go.textContent = '看结果';
       go.addEventListener('click', () => {
+        if (W && [...pw].sort().join() !== W.get().sort().join()) W.set([...pw]);
         if (cat.value !== pc) { cat.value = pc; cat.dispatchEvent(new Event('change')); }
         if (br.value !== pb) { br.value = pb; br.dispatchEvent(new Event('change')); }
         close();
       });
       sh.appendChild(go);
-      sh.querySelector('[data-k="clr"]').addEventListener('click', () => { pc = ''; pb = ''; draw(); });
+      sh.querySelector('[data-k="clr"]').addEventListener('click', () => { pc = ''; pb = ''; pw = new Set(); draw(); });
     };
     draw(); bg.addEventListener('click', close);
     document.body.append(bg, sh); document.addEventListener('keydown', esc, true);

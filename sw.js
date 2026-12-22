@@ -1,7 +1,7 @@
 // 离线缓存：图库原图、上传的照片、识别程序存在手机里；网页本身优先拿最新的
-const V = 'v89';
+const V = 'v90';
 const IMG = 'imgs-v1', BLOBS = 'blobs-v1', LIB = 'lib-v1', SHELL = 'shell-' + V;
-const SHELL_FILES = ['./', 'index.html', 'ledger.html', 'ledger.enc', 'index.enc', 'config.js', 'supa.js', 'ocr.js', 'vis.js', 'acct.js', 'app.js', 'ui.css', 'ui.js', 'i18n.js', 'i18n-es.js', 'data.json', 'tags.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const SHELL_FILES = ['./', 'index.html', 'ledger.html', 'ledger.enc', 'index.enc', 'config.js', 'supa.js', 'ocr.js', 'vis.js', 'acct.js', 'app.js', 'ui.css', 'ui.js', 'i18n.js', 'i18n-es.js', 'data.json', 'tags.json', 'who.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
   for (const f of SHELL_FILES) { try { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) await c.put(new URL(f, self.location.href).href, r); } catch (er) {} }
@@ -45,7 +45,7 @@ self.addEventListener('fetch', (e) => {
   if (u.origin === self.location.origin) { // 网页、数据目录：先上网拿最新，没网用存的
     e.respondWith((async () => {
       // 图片目录、分类：手机里有就马上用，同时在后台下载新的，下次打开就是新的（不用每次进图库都等）
-      if (/\/(data|tags)\.json$/.test(u.pathname)) {
+      if (/\/(data|tags|who)\.json$/.test(u.pathname)) {
         const hit = await caches.match(req) || await caches.match(u.origin + u.pathname, { ignoreSearch: true });
         const upd = fetch(req).then((r) => { if (r.ok) { const r2 = r.clone(); caches.open(SHELL).then((c) => c.put(req, r2)).catch(() => {}); } return r; });
         if (hit) { e.waitUntil(upd.catch(() => {})); return hit; }
