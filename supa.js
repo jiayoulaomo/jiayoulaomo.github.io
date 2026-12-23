@@ -43,6 +43,18 @@
         }
         return out;
       },
+      // 每套资料的“指纹”（col_sig，照现有权限规则算，只回指纹不回资料）：回到网页时先比指纹，变了才整套重下
+      // 每条资料的指纹（col_rows，照权限规则；按编号排好，每次最多 1000 条，分页拿）
+      async rowSigs(ns, col) {
+        const out = [];
+        for (let from = 0; ; from += 1000) {
+          const d = chk(await sb.rpc('col_rows', { p_ns: ns, p_col: col }).range(from, from + 999)) || [];
+          out.push(...d); if (d.length < 1000) break;
+        }
+        return out;
+      },
+      async getMany(ns, col, ids) { const out = []; for (let i = 0; i < ids.length; i += 100) out.push(...(chk(await sb.from('docs').select('id,data').eq('ns', ns).eq('col', col).in('id', ids.slice(i, i + 100))) || [])); return out; },
+      async sigs(ns, cols) { const d = chk(await sb.rpc('col_sig', { p_ns: ns, p_cols: cols })); const m = new Map(); for (const r of d || []) m.set(r.col, r.sig); return m; },
       async getDoc(ns, col, id) { const d = chk(await sb.from('docs').select('data').eq('ns', ns).eq('col', col).eq('id', id).maybeSingle()); return d ? d.data : null; },
       async put(ns, col, id, data) { chk(await sb.from('docs').upsert({ ns, col, id, data, upd: new Date().toISOString() })); },
       async del(ns, col, id) { chk(await sb.from('docs').delete().eq('ns', ns).eq('col', col).eq('id', id)); },
@@ -144,7 +156,7 @@
   })();
   const ckey = (col) => (SESSION ? SESSION.uid : 'anon') + '|' + NS + '|' + col;
   const saveT = new Map();
-  function saveCache(col) { clearTimeout(saveT.get(col)); saveT.set(col, setTimeout(() => { const st = COLS.get(col); if (st && st.ready && !st.cachedAt) IDB.put(ckey(col), { at: new Date().toISOString(), rows: [...st.map] }); }, 1500)); }
+  function saveCache(col) { clearTimeout(saveT.get(col)); saveT.set(col, setTimeout(() => { const st = COLS.get(col); if (st && st.ready && !st.cachedAt) IDB.put(ckey(col), { at: new Date().toISOString(), rows: [...st.map], v: 2, sig: st.sig || '', rh: st.rh ? [...st.rh] : null }); }, 1500)); }
   let offAt = '';
   function offBar() {
     let b = document.getElementById('offbar');
@@ -157,7 +169,7 @@
   let retryT = 0;
   function refreshAll() {
     clearTimeout(retryT);
-    for (const [col, st] of COLS) if (st.ready || st.cachedAt) { st.loading = null; load(col).then(() => emit(col)).catch(() => {}); }
+    recheck([...COLS].filter(([, st]) => st.ready || st.cachedAt).map(([col]) => col));
   }
   window.addEventListener('online', () => setTimeout(refreshAll, 800));
 
@@ -165,20 +177,51 @@
   const COLS = new Map();
   function colSt(col) {
     let st = COLS.get(col);
-    if (!st) { st = { map: new Map(), ready: false, loading: null, subs: new Set(), t: 0 }; COLS.set(col, st); }
+    if (!st) { st = { map: new Map(), ready: false, loading: null, subs: new Set(), t: 0, sig: '', ev: 0, rh: null }; COLS.set(col, st); }
     return st;
   }
-  function load(col) {
+  function load(col, knownSig, evAt) {
     const st = colSt(col);
     if (!st.loading) {
-      let fresh = false;
+      let fresh = false; const ev0 = evAt !== undefined ? evAt : st.ev; // 拿指纹以后本地这套有过任何改动（推送、自己改），这次的指纹就不算数
       if (!st.ready) IDB.get(ckey(col)).then((c) => { // 先拿手机里存的显示出来，不用等网；网上的到了再换成最新的
         if (fresh || st.ready || !c || !c.rows) return;
         st.map = new Map(c.rows); st.ready = true; st.early = true; emit(col);
       }).catch(() => {});
-      st.loading = API.listCol(NS, col).then((rows) => {
+      st.loading = (async () => {
+        let sig = knownSig; // 先拿指纹再拿资料：中间有人改了，下次核对会发现不一样，再补一次（不会漏）
+        if (sig === undefined && API.sigs) { try { sig = (await API.sigs(NS, [col])).get(col); } catch (e) { sig = undefined; } }
+        // 手头有哪份“知道每条指纹”的资料：网页里这份，或者（刚打开网页时）手机里存的那份
+        let base = null;
+        if (sig && API.rowSigs && API.getMany) {
+          if (st.ready && !st.early && !st.cachedAt && st.rh) base = { map: st.map, rh: st.rh, sig: st.sig };
+          else { const c = await IDB.get(ckey(col)); if (c && c.v === 2 && c.rows && c.rh) base = { map: new Map(c.rows), rh: new Map(c.rh), sig: c.sig || '' }; }
+        }
+        if (base && base.sig && base.sig === sig) return { map: new Map(base.map), rh: new Map(base.rh), sig }; // 跟手机里这份一样：一条都不用下
+        const want = sig ? Number(String(sig).split(':')[0]) : -1;
+        if (base) {
+          try { // 只下改了的那几条：先拿每条的指纹，跟手机里的比；不一样的、新加的才下，服务器上没有的删掉
+            const list = await API.rowSigs(NS, col);
+            if (list.length !== want) throw new Error('count mismatch'); // 条数对不上（被截断或刚好在改）：不冒险，整套重下
+            const map = new Map(base.map), rh = new Map(base.rh), seen = new Set(), need = [];
+            for (const r of list) { seen.add(r.id); if (rh.get(r.id) !== r.h || !map.has(r.id)) need.push(r.id); rh.set(r.id, r.h); }
+            for (const id of [...map.keys()]) if (!seen.has(id)) { map.delete(id); rh.delete(id); }
+            for (const id of [...rh.keys()]) if (!seen.has(id)) rh.delete(id);
+            if (need.length) {
+              const got = new Map((await API.getMany(NS, col, need)).map((r) => [r.id, r.data]));
+              for (const id of need) { if (got.has(id)) map.set(id, got.get(id)); else { map.delete(id); rh.delete(id); } }
+            }
+            return { map, rh, sig };
+          } catch (e) { /* 出错就退回整套重下 */ }
+        }
+        // 整套重下：先拿每条指纹再拿资料（指纹只会比资料旧，旧了下次会补，不会漏）
+        let rh = null;
+        if (sig && API.rowSigs) { try { const l = await API.rowSigs(NS, col); if (l.length === want) rh = new Map(l.map((r) => [r.id, r.h])); } catch (e) { rh = null; } }
+        const rows = await API.listCol(NS, col);
+        return { map: new Map(rows.map((r) => [r.id, r.data])), rh, sig };
+      })().then(({ map, rh, sig }) => {
       fresh = true; st.early = false;
-      st.map = new Map(rows.map((r) => [r.id, r.data])); st.ready = true; st.cachedAt = '';
+      st.map = map; st.rh = rh; st.ready = true; st.cachedAt = ''; st.sig = sig && st.ev === ev0 ? sig : '';
       saveCache(col); if (offAt) offBar();
     }).catch(async (e) => {
       st.loading = null;
@@ -210,19 +253,37 @@
   function startRealtime() {
     if (!API.subscribe) return;
     API.subscribe(NS, (ev) => {
-      const st = COLS.get(ev.col); if (!st || !st.ready) return;
+      const st = COLS.get(ev.col); if (!st) return;
+      st.sig = ''; st.ev++; if (st.rh) st.rh.delete(ev.id); // 下载中途收到的推送也记一笔：这套的指纹作废、这一条下次一定重下
+      if (!st.ready) return;
       if (ev.type === 'del') st.map.delete(ev.id); else st.map.set(ev.id, ev.data);
       emit(ev.col);
     }, (status) => {
       if (status !== 'SUBSCRIBED') return;
       if (rtFirst) { rtFirst = false; return; }
-      for (const [col, st] of COLS) if (st.ready) { st.loading = null; load(col).then(() => emit(col)).catch(() => {}); } // 断线重连后补上漏掉的
+      recheck([...COLS].filter(([, st]) => st.ready).map(([col]) => col)); // 断线重连后补上漏掉的：先比指纹，变了的才整套重下
     });
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !API) return;
-    for (const [col, st] of COLS) if (st.ready && st.subs.size) { st.loading = null; load(col).then(() => emit(col)).catch(() => {}); }
+    recheck([...COLS].filter(([, st]) => st.ready && st.subs.size).map(([col]) => col));
   });
+  // 回到网页 / 重连 / 联网时：先问每套资料的指纹，跟手机里这套比；一样就不下，不一样（或本地改过、没网存的、没拿到指纹）才整套重下
+  const ckWant = new Set(); let ckT = 0;
+  function recheck(cols) { for (const c of cols) ckWant.add(c); clearTimeout(ckT); ckT = setTimeout(runCheck, 300); }
+  async function runCheck() {
+    const cols = [...ckWant].filter((c) => { const st = COLS.get(c); return st && (st.ready || st.cachedAt); }); ckWant.clear();
+    if (!cols.length || !API) return;
+    const evAt = new Map(cols.map((c) => [c, COLS.get(c).ev])); // 先记下问指纹前的改动次数
+    let sg = null;
+    if (API.sigs) { try { sg = await API.sigs(NS, cols); } catch (e) { sg = null; } } // 拿不到指纹（没网、函数不在）：跟以前一样整套重下
+    for (const col of cols) {
+      const st = COLS.get(col); if (!st) continue;
+      const now = sg ? sg.get(col) : undefined;
+      if (now && st.ready && !st.cachedAt && !st.early && st.sig && now === st.sig) continue;
+      st.loading = null; load(col, now, evAt.get(col)).then(() => emit(col)).catch(() => {});
+    }
+  }
 
   function docRef(colPath, id) {
     const path = colPath + '/' + id;
@@ -236,9 +297,9 @@
       async set(data) {
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw { code: 'invalid_argument', message: 'body must be an object' };
         await boot(); const body = clone(data), st = COLS.get(colPath), had = st && st.ready ? st.map.get(id) : undefined;
-        if (st && st.ready) { st.map.set(id, body); emit(colPath); }
+        if (st && st.ready) { st.map.set(id, body); st.sig = ''; st.ev++; if (st.rh) st.rh.delete(id); emit(colPath); }
         try { await API.put(NS, colPath, id, body); }
-        catch (e) { if (st && st.ready) { if (had === undefined) st.map.delete(id); else st.map.set(id, had); emit(colPath); } throw errOf(e); }
+        catch (e) { if (st && st.ready) { if (had === undefined) st.map.delete(id); else st.map.set(id, had); st.sig = ''; st.ev++; if (st.rh) st.rh.delete(id); emit(colPath); } throw errOf(e); }
       },
       async update(patch) {
         const cur = await ref.get(); if (!cur.exists) throw { code: 'invalid_argument', message: 'document does not exist' };
@@ -247,9 +308,9 @@
       },
       async delete() {
         await boot(); const st = COLS.get(colPath), had = st && st.ready ? st.map.get(id) : undefined;
-        if (st && st.ready) { st.map.delete(id); emit(colPath); }
+        if (st && st.ready) { st.map.delete(id); st.sig = ''; st.ev++; if (st.rh) st.rh.delete(id); emit(colPath); }
         try { await API.del(NS, colPath, id); }
-        catch (e) { if (st && st.ready && had !== undefined) { st.map.set(id, had); emit(colPath); } throw errOf(e); }
+        catch (e) { if (st && st.ready && had !== undefined) { st.map.set(id, had); st.sig = ''; st.ev++; if (st.rh) st.rh.delete(id); emit(colPath); } throw errOf(e); }
       },
       onSnapshot(next, error) {
         return colRef(colPath).onSnapshot((snap) => { const d = snap.docs.find((x) => x.id === id); next(d || mkDoc(id, undefined)); }, error);
@@ -291,7 +352,7 @@
   }
   const DB = {
     // 重新从服务器拉一遍这个集合（实时推送偶尔会断，打印队列靠它兜底）
-    async refresh(p) { await boot(); const st = colSt(p); st.loading = null; await load(p); emit(p); },
+    async refresh(p) { await boot(); const st = colSt(p); st.loading = null; await load(p, null); emit(p); }, // 打印队列每几秒刷一次：不另外问指纹（下次核对照样整套下这套）
     collection: (p) => colRef(p),
     doc: (p) => { const s = segs(p); if (s.length % 2 !== 0) throw new TypeError('document path needs an even number of segments: ' + p); return docRef(s.slice(0, -1).join('/'), s[s.length - 1]); },
   };
