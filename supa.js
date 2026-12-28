@@ -30,7 +30,21 @@
 
   // ---------- 后端接口（测试时可以用 window.__SB_API 换掉） ----------
   function realAPI() {
-    const sb = window.supabase.createClient(CFG.url, CFG.key, Object.assign({ auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }, LITE.on ? { global: { fetch: (u, o) => fetch(u, Object.assign({}, o, { cache: 'no-store' })) } } : null));
+    // 登录着、凭证刚好到期还没续上：不用“没登录”的身份去问（读回来会是空的）；先等续上，续不上就当没网
+    const askF = async (u, o) => {
+      const url = String((u && u.url) || u); o = LITE.on ? Object.assign({}, o, { cache: 'no-store' }) : o;
+      if (SESSION && !OUTING && url.includes('/rest/v1/')) {
+        const h = new Headers((o && o.headers) || {}), t = h.get('Authorization');
+        if (!t || t === 'Bearer ' + CFG.key) {
+          let k = '';
+          for (let i = 0; i < 2 && !k; i++) { if (i) await new Promise((r) => setTimeout(r, 700)); try { const r = await Promise.race([sb.auth.getSession(), new Promise((q) => setTimeout(() => q(null), 6000))]); const s = r && r.data && r.data.session; if (s && s.user && s.user.id === SESSION.uid) k = s.access_token; } catch (e) {} }
+          if (!k) throw new TypeError('Failed to fetch: login renewing');
+          h.set('Authorization', 'Bearer ' + k); o = Object.assign({}, o, { headers: h });
+        }
+      }
+      return fetch(u, o);
+    };
+    const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { fetch: askF } });
     const chk = (r) => { if (r.error) throw r.error; return r.data; };
     return {
       // 打开时网慢、登录凭证正好要续期：以前会当成“没登录”（其实没掉）。现在多等几次；还是连不上，就先按手机里记着的账号显示，网通了自动刷新
