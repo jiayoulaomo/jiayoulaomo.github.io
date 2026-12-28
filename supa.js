@@ -4,7 +4,7 @@
   'use strict';
   const CFG = window.SUPA_CFG || {};
   const NS = window.APP_NS || 'shop';
-  const ALL = ['ord', 'ordok', 'ohist', 'stock', 'po', 'rcv', 'move', 'ck', 'srec', 'up', 'edit', 'apv', 'ledger', 'audit', 'prn', 'prt'];
+  const ALL = ['ord', 'ordok', 'ohist', 'stock', 'po', 'rcv', 'move', 'ck', 'srec', 'up', 'edit', 'apv', 'ledger', 'audit', 'prn', 'prt', 'scr'];
   const WR = ['ord', 'ordok', 'rcv', 'move', 'ck', 'po', 'up', 'edit', 'apv'];
   window.BLOB = (CFG.url || '') + '/storage/v1/object/public/assets/';
   const GCID = '1073094206351-mt2rjel8i2tjdb3rbsaj15126ll7gc8i.apps.googleusercontent.com'; // Google 登录用的公开编号（网页那个）
@@ -239,7 +239,7 @@
     return st.loading;
   }
   // 有两样记录单独存一份、只有看得到的人拿得到；这里并回原来那条，网页照旧用。存的时候带个记号，后台再分开放
-  const XK = ['ph', 'rv'], XR = ALL.filter((k) => !['ord', 'up', 'prn', 'prt'].includes(k));
+  const XK = ['ph', 'rv'], XR = ALL.filter((k) => !['ord', 'up', 'prn', 'prt', 'scr'].includes(k));
   const isX = (col) => NS === 'shop' && col === 'edits' && XR.some(has);
   const xSt = () => { const x = COLS.get('iph'); return x && x.ready ? x : null; };
   function xMix(col, id, d) {
@@ -382,7 +382,7 @@
     async prnReg(tok) { await boot(); if (!SESSION || NS !== 'shop') throw new Error('not signed in'); await API.rpc('prn_register', { p_tok: tok }); },
     async prnUnreg(tok) { await boot(); if (!API) return; await API.rpc('prn_unregister', { p_tok: tok }); },
     // 开单大厅（hall-pubp.sql）：看能不能改、改别人的单、申请、同意、大厅里的人名
-    async hall(name, args) { await boot(); if (!/^(hall_(can|edit|req|ok|people)|ord_(next|out|mine|money|review))$/.test(name)) throw new Error('bad call'); if (!SESSION || NS !== 'shop') throw new Error('not signed in'); return API.rpc(name, args || {}); },
+    async hall(name, args) { await boot(); if (!/^(hall|ord)_[a-z]{2,8}$/.test(name)) throw new Error('bad call'); if (!SESSION || NS !== 'shop') throw new Error('not signed in'); return API.rpc(name, args || {}); },
     async profiles(ids) {
       await boot(); const out = {};
       try { const ms = await API.members(); for (const m of ms) if (!ids || ids.includes(m.uid)) out[m.uid] = { name: m.name || (m.email ? String(m.email).split('@')[0] : '（没名字）') }; const o = ms.find((m) => m.is_owner); if (o && o.name) out.__owner = { name: String(o.name) }; } catch (e) {}
