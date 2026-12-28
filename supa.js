@@ -2,6 +2,25 @@
 // 需要先有 window.SUPA_CFG = {url, key}（config.js）和 supabase-js；页面用 window.APP_NS 区分 'shop' / 'ledger'。
 (function () {
   'use strict';
+  // 有的设备不在本机留资料：只留登录、语言、几样设置，别的只放在内存里，关掉就没了（记号 lite；没有记号的设备一切照旧）
+  const LITE = (() => {
+    const KEEP = /^(sb-|sk\||lite$|lang$|prnHost$|prnDev$|prnW$|booting$|bootfail$|scgeo$|sczoom|camid$|camlab$|gemUntil$|gemFails$)/, SP = window.Storage && Storage.prototype, M = new Map();
+    let on = false, set = false; try { on = localStorage.getItem('lite') === '1'; } catch (e) {}
+    const G = SP && SP.getItem, P = SP && SP.setItem, D = SP && SP.removeItem, mine = (t) => { try { return on && t === window.localStorage; } catch (e) { return false; } };
+    const hook = () => { if (set || !SP) return; set = true;
+      SP.getItem = function (k) { return mine(this) && !KEEP.test(k) ? (M.has(String(k)) ? M.get(String(k)) : null) : G.call(this, k); };
+      SP.setItem = function (k, v) { if (mine(this) && !KEEP.test(k)) M.set(String(k), String(v)); else P.call(this, k, v); };
+      SP.removeItem = function (k) { if (mine(this)) M.delete(String(k)); D.call(this, k); }; };
+    const wipe = (keep) => { // 已经存下的清掉；keep = 正开着的这一次还要用，先搬进内存
+      try { for (const k of Object.keys(localStorage)) if (!KEEP.test(k)) { if (keep && !M.has(k)) M.set(k, G.call(localStorage, k)); D.call(localStorage, k); } } catch (e) {}
+      try { if (window.caches) caches.open('lite').then(() => { try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ lite: 1 }); } catch (e) {} return Promise.all(['blobs-v1', 'imgs-v1'].map((n) => caches.delete(n)).concat(caches.keys().then((ks) => Promise.all(ks.filter((n) => n.startsWith('shell-')).map((n) => caches.open(n).then((c) => c.keys().then((qs) => Promise.all(qs.filter((q) => /\/(data|tags|who)\.json$/.test(new URL(q.url).pathname)).map((q) => c.delete(q)))))))))); }).catch(() => {}); } catch (e) {}
+      try { IDB.wipe(); } catch (e) {} };
+    if (on) { hook(); setTimeout(() => { wipe(false); }, 0); setTimeout(() => wipe(false), 8000); }
+    return { get on() { return on; }, set(v) { v = !!v; if (v === on) return; if (v && !navigator.onLine) return; // 没网时先不动，可能有还没传上去的
+      if (v) { on = true; hook(); try { P.call(localStorage, 'lite', '1'); } catch (e) {} wipe(true); setTimeout(() => wipe(true), 8000); }
+      else { on = false; try { D.call(localStorage, 'lite'); } catch (e) {} for (const [k, x] of M) try { P.call(localStorage, k, x); } catch (e) {} M.clear(); try { caches.delete('lite').then(() => { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ lite: 0 }); }).catch(() => {}); } catch (e) {} } } };
+  })();
+  window.__lite = LITE;
   const CFG = window.SUPA_CFG || {};
   const NS = window.APP_NS || 'shop';
   const ALL = ['ord', 'ordok', 'ohist', 'stock', 'po', 'rcv', 'move', 'ck', 'srec', 'up', 'edit', 'apv', 'ledger', 'audit', 'prn', 'prt', 'scr'];
@@ -11,7 +30,7 @@
 
   // ---------- 后端接口（测试时可以用 window.__SB_API 换掉） ----------
   function realAPI() {
-    const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    const sb = window.supabase.createClient(CFG.url, CFG.key, Object.assign({ auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }, LITE.on ? { global: { fetch: (u, o) => fetch(u, Object.assign({}, o, { cache: 'no-store' })) } } : null));
     const chk = (r) => { if (r.error) throw r.error; return r.data; };
     return {
       // 打开时网慢、登录凭证正好要续期：以前会当成“没登录”（其实没掉）。现在多等几次；还是连不上，就先按手机里记着的账号显示，网通了自动刷新
@@ -152,7 +171,7 @@
     let p = null;
     const open = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('laomo-cache', 1); r.onupgradeneeded = () => r.result.createObjectStore('cols'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
     const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('cols', mode), st = t.objectStore('cols'), r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
-    return { get: (k) => tx('readonly', (st) => st.get(k)).catch(() => null), put: (k, v) => tx('readwrite', (st) => st.put(v, k)).catch(() => {}), clear: () => tx('readwrite', (st) => st.clear()).catch(() => {}), del: (k) => tx('readwrite', (st) => st.delete(k)).catch(() => {}) };
+    return { get: (k) => (LITE.on ? Promise.resolve(null) : tx('readonly', (st) => st.get(k)).catch(() => null)), put: (k, v) => (LITE.on ? Promise.resolve() : tx('readwrite', (st) => st.put(v, k)).catch(() => {})), wipe: () => tx('readwrite', (st) => st.clear()).catch(() => {}), clear: () => tx('readwrite', (st) => st.clear()).catch(() => {}), del: (k) => tx('readwrite', (st) => st.delete(k)).catch(() => {}) };
   })();
   const ckey = (col) => (SESSION ? SESSION.uid : 'anon') + '|' + NS + '|' + col;
   const saveT = new Map();
@@ -222,6 +241,7 @@
       })().then(({ map, rh, sig }) => {
       fresh = true; st.early = false;
       st.map = map; st.rh = rh; st.ready = true; st.cachedAt = ''; st.sig = sig && st.ev === ev0 ? sig : '';
+      if (LITE.on) st.got = new Date().toISOString();
       saveCache(col); if (offAt) offBar();
     }).catch(async (e) => {
       st.loading = null;
@@ -230,7 +250,7 @@
         fresh = true; if (st.early) { st.early = false; st.ready = false; st.map = new Map(); } IDB.del(ckey(col)); throw e;
       }
       fresh = true; st.early = false;
-      const c = await IDB.get(ckey(col));
+      const c = LITE.on ? (st.ready && st.got ? { at: st.got, rows: [...st.map] } : null) : await IDB.get(ckey(col));
       if (!c) throw e;
       st.map = new Map(c.rows); st.ready = true; st.cachedAt = c.at; if (!offAt || c.at < offAt) offAt = c.at; offBar();
       clearTimeout(retryT); retryT = setTimeout(refreshAll, 20000);
@@ -397,7 +417,7 @@
       const ext = ({ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg', 'application/pdf': '.pdf' })[blob.type] || '';
       const id = rid() + ext;
       try { await API.upload(id, blob); } catch (e) { throw errOf(e); }
-      try { const c = await caches.open('blobs-v1'); await c.put(window.BLOB + id, new Response(blob, { headers: { 'Content-Type': blob.type || 'application/octet-stream' } })); } catch (e) {} // 自己上传的图直接存本机
+      if (!LITE.on) try { const c = await caches.open('blobs-v1'); await c.put(window.BLOB + id, new Response(blob, { headers: { 'Content-Type': blob.type || 'application/octet-stream' } })); } catch (e) {} // 自己上传的图直接存本机
       return { id, url: window.BLOB + id, sizeBytes: blob.size, contentType: blob.type };
     },
     async delete(id) { await boot(); await API.removeAsset(String(id)); },

@@ -22,6 +22,7 @@
   }
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async (reg) => {
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+    if (window.__lite && window.__lite.on) return; // 不留资料的设备：不存图
     // 图库原图：后台一张张存进手机（已经存过的跳过）
     let n = 0; try { const d = await (await fetch('data.json', { cache: 'no-cache' })).json(); n = (d.sprites || []).length; } catch (e) {}
     const urls = []; for (let i = 0; i < n; i++) urls.push(new URL('s/' + String(i).padStart(3, '0') + '.jpg', location.href).href);

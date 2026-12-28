@@ -1,10 +1,11 @@
 // 离线缓存：图库原图、上传的照片、识别程序存在手机里；网页本身优先拿最新的
-const V = 'v98';
+const V = 'v99';
 const IMG = 'imgs-v1', BLOBS = 'blobs-v1', LIB = 'lib-v1', SHELL = 'shell-' + V;
 const SHELL_FILES = ['./', 'index.html', 'ledger.html', 'ledger.enc', 'index.enc', 'config.js', 'supa.js', 'ocr.js', 'vis.js', 'acct.js', 'app.js', 'ui.css', 'ui.js', 'i18n.js', 'i18n-es.js', 'data.json', 'tags.json', 'who.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(SHELL);
-  for (const f of SHELL_FILES) { try { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) await c.put(new URL(f, self.location.href).href, r); } catch (er) {} }
+  const lt = await lite();
+  for (const f of SHELL_FILES) { if (lt && /^(data|tags|who)\.json$/.test(f)) continue; try { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) await c.put(new URL(f, self.location.href).href, r); } catch (er) {} }
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -15,7 +16,10 @@ const isBlob = (u) => /\/storage\/v1\/object\/public\/assets\//.test(u.pathname)
 const isSprite = (u) => u.origin === self.location.origin && /\/s\/\d+\.jpg$/.test(u.pathname);
 const isModel = (u) => u.origin === self.location.origin && /\/models\//.test(u.pathname);
 const isLib = (u) => /cdn\.jsdelivr\.net|unpkg\.com|tessdata|projectnaptha|huggingface\.co|hf\.co/.test(u.host + u.pathname) || /fonts\.(googleapis|gstatic)\.com/.test(u.host);
+// 有的设备不留资料（有个叫 lite 的空记号）：图、目录直接上网拿，不存
+let LT = null; const lite = () => LT || (LT = caches.has('lite').catch(() => false));
 async function cacheFirst(cname, req, url, cors) {
+  if (cname !== LIB && await lite()) return fetch(new Request(url, { mode: cors ? 'cors' : 'same-origin', credentials: 'omit', cache: 'no-store' }));
   const c = await caches.open(cname), hit = await c.match(url);
   if (hit) return hit;
   const r = await fetch(cors ? new Request(url, { mode: 'cors', credentials: 'omit' }) : req);
@@ -46,6 +50,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       // 图片目录、分类：手机里有就马上用，同时在后台下载新的，下次打开就是新的（不用每次进图库都等）
       if (/\/(data|tags|who)\.json$/.test(u.pathname)) {
+        if (await lite()) return fetch(u.href, { cache: 'no-store' });
         const hit = await caches.match(req) || await caches.match(u.origin + u.pathname, { ignoreSearch: true });
         const upd = fetch(req).then((r) => { if (r.ok) { const r2 = r.clone(); caches.open(SHELL).then((c) => c.put(req, r2)).catch(() => {}); } return r; });
         if (hit) { e.waitUntil(upd.catch(() => {})); return hit; }
@@ -68,8 +73,10 @@ self.addEventListener('fetch', (e) => {
 });
 let warming = false;
 self.addEventListener('message', (e) => {
+  if (e.data && 'lite' in e.data) { LT = Promise.resolve(!!e.data.lite); return; }
   const urls = e.data && e.data.warm; if (!Array.isArray(urls) || warming) return; warming = true;
   e.waitUntil((async () => {
+    if (await lite()) { warming = false; return; }
     const c = await caches.open(IMG);
     for (const url of urls) { try { if (!(await c.match(url))) { const r = await fetch(url); if (r.ok) await c.put(url, r); } } catch (er) {} }
     warming = false;
