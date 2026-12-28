@@ -76,6 +76,7 @@
       async sigs(ns, cols) { const d = chk(await sb.rpc('col_sig', { p_ns: ns, p_cols: cols })); const m = new Map(); for (const r of d || []) m.set(r.col, r.sig); return m; },
       async getDoc(ns, col, id) { const d = chk(await sb.from('docs').select('data').eq('ns', ns).eq('col', col).eq('id', id).maybeSingle()); return d ? d.data : null; },
       async put(ns, col, id, data) { chk(await sb.from('docs').upsert({ ns, col, id, data, upd: new Date().toISOString() })); },
+      async swap(ns, col, id, data, k, v) { const d = chk(await sb.from('docs').update({ data, upd: new Date().toISOString() }).eq('ns', ns).eq('col', col).eq('id', id).eq('data->>' + k, v).select('id')); return !!(d && d.length); }, // 那一格还是 v 才写
       async del(ns, col, id) { chk(await sb.from('docs').delete().eq('ns', ns).eq('col', col).eq('id', id)); },
       subscribe(ns, cb, onStatus) {
         const h = (p) => {
@@ -333,6 +334,13 @@
         try { await API.put(NS, colPath, id, xOut(colPath, body)); }
         catch (e) { if (st && st.ready) { if (had === undefined) st.map.delete(id); else st.map.set(id, had); st.sig = ''; st.ev++; if (st.rh) st.rh.delete(id); emit(colPath); } throw errOf(e); }
       },
+      async swap(data, k, v) { // 后台还是我看到的那一版才写，写成了回 true
+        await boot(); if (!API.swap) { await ref.set(data); return true; } const body = clone(data); let ok = false;
+        try { ok = await API.swap(NS, colPath, id, body, k, v); } catch (e) { const x = errOf(e); if (x.code === 'unavailable' || (e && e.code === '42501') || /row-level security|permission denied/i.test(x.message)) throw x; await ref.set(data); return true; } // 后台不认这种写法：照旧直接写
+        const st = COLS.get(colPath), now = st && st.ready ? st.map.get(id) : null; if (ok && st && st.ready && !(now && String(now[k]) > String(body[k]))) { st.map.set(id, body); st.sig = ''; st.ev++; if (st.rh) st.rh.delete(id); emit(colPath); }
+        return ok;
+      },
+      async fresh() { await boot(); try { return mkDoc(id, await API.getDoc(NS, colPath, id)); } catch (e) { throw errOf(e); } },
       async update(patch) {
         const cur = await ref.get(); if (!cur.exists) throw { code: 'invalid_argument', message: 'document does not exist' };
         const merge = (a, b) => { const o = Object.assign({}, a); for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? merge(o[k], v) : v; return o; };
