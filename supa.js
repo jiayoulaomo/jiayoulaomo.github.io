@@ -23,6 +23,52 @@
   window.__lite = LITE;
   const CFG = window.SUPA_CFG || {};
   const NS = window.APP_NS || 'shop';
+  // 暂停使用：后台回 423 = 现在不开放。盖住整页，隔一会儿再问；放开了自己恢复，手机里没传完的都还在（这期间一律当没网）
+  const MT = (() => {
+    const RE = /\/(rest|storage|functions)\/v1\//, LSG = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    let wj = null, wp = null, on = false, okd = false, hurt = false, busy = null, tm = 0, pt = 0, pl = 0, el = null, had = !!LSG('mt');
+    const arm = () => { wp = new Promise((q, j) => { wj = j; }); wp.catch(() => {}); }; arm();
+    const M = { tok: null, get wait() { return wp; }, back: null, RE, get on() { return on; }, hurt() { if (on) hurt = true; }, ok() { okd = true; if (!on && had) over(); }, set, ask, ping };
+    function show() {
+      if (!el) {
+        const es = LSG('lang') === 'es'; el = document.createElement('div'); el.id = 'mtp'; el.className = 'noi18n'; el.setAttribute('role', 'alert');
+        el.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;background:#f3f3f5;color:#111;font:400 17px/1.5 system-ui,sans-serif;touch-action:none;user-select:none';
+        const a = document.createElement('b'), b = document.createElement('div'); a.style.cssText = 'font-size:26px;font-weight:700'; b.style.color = '#666'; a.textContent = es ? 'En mantenimiento' : '维护中'; b.textContent = es ? 'Espera un momento, por favor' : '请等待'; el.append(a, b);
+      }
+      if (!el.isConnected) document.documentElement.appendChild(el);
+      try { localStorage.removeItem('booting'); } catch (e) {} // 停着的时候关掉再开，不算“上次没打开成功”
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); document.body.inert = true; } catch (e) {}
+    }
+    function hide() { if (el) el.remove(); try { document.body.inert = false; } catch (e) {} }
+    function over() { // 停了多久，排着队等打印的就顺延多久
+      const ms = Date.now() - (Number(LSG('mt')) || Date.now()); had = false;
+      for (const k of ['prn_pend', 'prn_watch']) try { const a = JSON.parse(LSG(k) || 'null'); if (Array.isArray(a) && ms > 0) localStorage.setItem(k, JSON.stringify(a.map((x) => (x && x.at ? Object.assign({}, x, { at: new Date(Date.parse(x.at) + ms).toISOString() }) : x)))); } catch (e) {}
+      try { localStorage.removeItem('mt'); sessionStorage.removeItem('skr'); } catch (e) {}
+    }
+    const next = () => { clearTimeout(tm); if (on) tm = setTimeout(() => { if (document.visibilityState === 'hidden') next(); else ask().then(next); }, 15000 + Math.random() * 3000); };
+    function set(v) {
+      if (v) { if (on) return; on = true; if (!had) { had = true; try { localStorage.setItem('mt', String(Date.now())); } catch (e) {} } if (!okd) hurt = true; wj(new TypeError('Failed to fetch')); show(); next(); return; }
+      okd = true; if (had) over(); if (!on) return; on = false; arm(); clearTimeout(tm);
+      if (hurt) { location.reload(); return; } // 打开的时候就锁着，资料没读全：重新打开一次
+      hide(); window.dispatchEvent(new Event('online')); if (M.back) M.back();
+    }
+    function ask() { // true 还没开放，false 开放了，null 没问到
+      return busy || (busy = (async () => {
+        const c = new AbortController(), k = setTimeout(() => c.abort(), 8000);
+        try {
+          const t = M.tok ? await M.tok() : ''; if (t === null) return null;
+          const r = await fetch(CFG.url + '/rest/v1/docs?select=id&limit=1', { headers: { apikey: CFG.key, Authorization: 'Bearer ' + (t || CFG.key) }, cache: 'no-store', signal: c.signal });
+          if (r.status === 423) { set(true); return true; } if (r.ok) { set(false); return false; } return null;
+        } catch (e) { return null; } finally { clearTimeout(k); busy = null; }
+      })());
+    }
+    function ping() { clearTimeout(pt); pt = setTimeout(() => { pl = Date.now(); ask().then(() => { try { window.dispatchEvent(new Event('mtping')); } catch (e) {} }); }, Math.max(100 + Math.random() * 700, pl + 3000 - Date.now())); } // 后台说有变化：自己去问一次才算数
+    M.first = async () => { if (!on) return; const r = await ask(); if (r === null) { on = false; clearTimeout(tm); hide(); } else if (r) hurt = true; }; // 上次关掉时还没开放：打开先盖着，问清楚
+    if (had) { on = true; show(); next(); }
+    document.addEventListener('visibilitychange', () => { if (on && document.visibilityState === 'visible') ask(); });
+    window.addEventListener('online', () => { if (on) ask(); });
+    window.__MT = M; return M;
+  })();
   const ALL = ['ord', 'ordok', 'ohist', 'stock', 'po', 'rcv', 'move', 'ck', 'srec', 'up', 'edit', 'apv', 'ledger', 'audit', 'prn', 'prt', 'scr'];
   const WR = ['ord', 'ordok', 'rcv', 'move', 'ck', 'po', 'up', 'edit', 'apv'];
   window.BLOB = (CFG.url || '') + '/storage/v1/object/public/assets/';
@@ -32,7 +78,7 @@
   function realAPI() {
     // 登录着、凭证刚好到期还没续上：不用“没登录”的身份去问（读回来会是空的）；先等续上，续不上就当没网
     const askF = async (u, o) => {
-      const url = String((u && u.url) || u); o = LITE.on ? Object.assign({}, o, { cache: 'no-store' }) : o;
+      const url = String((u && u.url) || u), api = MT.RE.test(url); if (api && MT.on) throw new TypeError('Failed to fetch'); o = LITE.on ? Object.assign({}, o, { cache: 'no-store' }) : o;
       if (SESSION && !OUTING && url.includes('/rest/v1/')) {
         const h = new Headers((o && o.headers) || {}), t = h.get('Authorization');
         if (!t || t === 'Bearer ' + CFG.key) {
@@ -42,10 +88,17 @@
           h.set('Authorization', 'Bearer ' + k); o = Object.assign({}, o, { headers: h });
         }
       }
-      return fetch(u, o);
+      const r = await fetch(u, o);
+      if (r.status >= 400 && r.status < 500 && url.includes('grant_type=refresh_token')) { let j = null; try { j = await r.clone().json(); } catch (e) {} if (j && (j.error_code || j.code) === 'user_banned') await goneMe(); }
+      if (api) {
+        if (r.status === 423) { MT.set(true); throw new TypeError('Failed to fetch'); }
+        if (r.ok) { if (url.includes('/rest/v1/')) MT.ok(); } else if (/40[013]/.test(r.status) && !url.includes('/rest/v1/') && (await MT.ask())) throw new TypeError('Failed to fetch'); // 图片、小程序不会回 423：被拒了就去问一下是不是暂停了
+      }
+      return r;
     };
     const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { fetch: askF } });
     const chk = (r) => { if (r.error) throw r.error; return r.data; };
+    MT.tok = async () => { const r = await Promise.race([sb.auth.getSession(), new Promise((q) => setTimeout(() => q(null), 6000))]), s = r && r.data && r.data.session; return s ? s.access_token : r && !SESSION ? '' : null; };
     return {
       // 打开时网慢、登录凭证正好要续期：以前会当成“没登录”（其实没掉）。现在多等几次；还是连不上，就先按手机里记着的账号显示，网通了自动刷新
       async session() {
@@ -64,6 +117,7 @@
         if (!u) { try { u = JSON.parse(localStorage.getItem(KEY + '-user') || 'null'); u = u && (u.user || u); } catch (e) { u = null; } }
         return u && u.id ? { uid: u.id, email: u.email || '', stale: true } : null;
       },
+      async renew() { const r = await sb.auth.refreshSession(); if (r.error) throw r.error; }, // 登录还算不算数，问一次后台
       onAuth(cb) { sb.auth.onAuthStateChange((ev) => cb(ev)); },
       // 后台小程序（Edge Function），比如用 Google 模型读手写单
       async fn(name, body) { const { data, error } = await sb.functions.invoke(name, { body }); if (error) { let st = 0, code = ''; try { st = (error.context && error.context.status) || 0; } catch (e) {} try { const j = await error.context.json(); code = j && j.error || ''; } catch (e) {} throw { status: st, code: code || (st ? 'http' + st : 'net'), message: error.message }; } return data; },
@@ -102,6 +156,8 @@
           .on('postgres_changes', Object.assign({ event: 'INSERT' }, f), h)
           .on('postgres_changes', Object.assign({ event: 'UPDATE' }, f), h)
           .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'docs' }, h)
+          .on('broadcast', { event: 'mt' }, () => cb({ type: 'mt' }))
+          .on('broadcast', { event: 'me' }, (m) => cb({ type: 'me', h: m && m.payload && m.payload.h }))
           .subscribe((st) => onStatus && onStatus(st));
       },
       async putMany(ns, rows) { for (let i = 0; i < rows.length; i += 200) chk(await sb.from('docs').upsert(rows.slice(i, i + 200).map((r) => ({ ns, col: r.col, id: r.id, data: r.data, upd: new Date().toISOString() })))); },
@@ -158,15 +214,19 @@
     if (booted) return booted;
     booted = (async () => {
       API = window.__SB_API || (window.supabase && CFG.url ? realAPI() : null);
-      if (!API) return;
+      if (!API) { if (CFG.url) MT.ask(); return; }
       try { SESSION = await API.session(); } catch (e) { SESSION = null; }
+      if (!window.__SB_API) await MT.first();
       if (SESSION) { // 自己的权限：联网时记一份，没网时用记下的
         const k = 'me|' + SESSION.uid;
         let old = null; try { old = JSON.parse(localStorage.getItem(k) || 'null'); } catch (x) { old = null; }
-        const fetchMe = API.me(SESSION.uid).then((row) => { try { localStorage.setItem(k, JSON.stringify(row)); } catch (e) {} return row; });
+        const keep = (row) => { try { localStorage.setItem(k, JSON.stringify(row)); } catch (e) {} }, lost = (row) => !!(API.renew && old && (old.perms || []).length && !((row && row.perms) || []).length); // lost：原来有、现在一样都没有
+        const fetchMe = API.me(SESSION.uid).then((row) => { if (!lost(row)) keep(row); return row; });
+        const seen = (row) => { const sig = (r) => JSON.stringify(r ? [!!r.is_owner, (r.perms || []).slice().sort()] : null); if (sig(row) !== sig(old)) { const back = () => { keep(row); location.reload(); }; if (lost(row)) API.renew().then(back, () => { // 没问成（多半是刷新打断的）：先不记，再来一次；还不成就照旧
+              let n = 1; try { n = +sessionStorage.getItem('mr') || 0; sessionStorage.setItem('mr', n ? '' : '1'); } catch (e) {} if (n) back(); else location.reload(); }); else back(); } else ME_ROW = row; };
+        MT.back = () => API.me(SESSION.uid).then((row) => { old = ME_ROW; seen(row); }).catch(() => {}); // 放开以后再核对一次权限
         if (old) { // 手机里记着上次的权限：先用它马上打开，后台再核对；权限变了就重新打开一次
-          ME_ROW = old;
-          fetchMe.then((row) => { const sig = (r) => JSON.stringify(r ? [!!r.is_owner, (r.perms || []).slice().sort()] : null); if (sig(row) !== sig(old)) location.reload(); else ME_ROW = row; }).catch(() => {});
+          ME_ROW = old; fetchMe.then(seen).catch(() => {});
         } else {
           try { ME_ROW = await fetchMe; } catch (e) { ME_ROW = null; }
         }
@@ -175,6 +235,22 @@
       startRealtime();
     })();
     return booted;
+  }
+  // 这个账号的登录不算数了：这台设备上存着的（登录、资料、没交的单）全部清掉，回到没登录的样子
+  let GONE = null;
+  function goneMe() {
+    return GONE || (GONE = (async () => {
+      OUTING = true; const SP = window.Storage && Storage.prototype, rm = SP && SP.removeItem;
+      const wipe = () => { try { for (const k of Object.keys(localStorage)) if (k !== 'lang' && k !== 'lite') rm.call(localStorage, k); } catch (e) {} try { sessionStorage.clear(); } catch (e) {} };
+      if (SP) SP.setItem = function () {}; // 刷新之前别再存回去
+      await Promise.race([Promise.all([IDB.clear(), window.caches ? caches.delete('share-v1').catch(() => {}) : 0]), new Promise((r) => setTimeout(r, 3000))]);
+      wipe(); location.reload(); // 登录最后才清：中途被别的刷新打断的话，下次打开会从头再来一遍
+    })());
+  }
+  let meT = 0;
+  async function askMe(h) { // 后台说“某个账号有变动”：是自己的才去问，一分钟最多一次
+    if (!SESSION || !API.renew || !h || Date.now() - meT < 60000) return;
+    try { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SESSION.uid))); if (Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24) !== h) return; meT = Date.now(); await API.renew(); } catch (e) {}
   }
   const isOwner = () => !!(ME_ROW && ME_ROW.is_owner);
   const perms = () => (isOwner() ? ALL.slice() : ((ME_ROW && ME_ROW.perms) || []).filter((k) => ALL.includes(k)));
@@ -186,7 +262,7 @@
     let p = null;
     const open = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('laomo-cache', 1); r.onupgradeneeded = () => r.result.createObjectStore('cols'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
     const tx = async (mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('cols', mode), st = t.objectStore('cols'), r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
-    return { get: (k) => (LITE.on ? Promise.resolve(null) : tx('readonly', (st) => st.get(k)).catch(() => null)), put: (k, v) => (LITE.on ? Promise.resolve() : tx('readwrite', (st) => st.put(v, k)).catch(() => {})), wipe: () => tx('readwrite', (st) => st.clear()).catch(() => {}), clear: () => tx('readwrite', (st) => st.clear()).catch(() => {}), del: (k) => tx('readwrite', (st) => st.delete(k)).catch(() => {}) };
+    return { get: (k) => (LITE.on ? Promise.resolve(null) : tx('readonly', (st) => st.get(k)).catch(() => null)), put: (k, v) => (LITE.on ? Promise.resolve() : tx('readwrite', (st) => (GONE ? null : st.put(v, k))).catch(() => {})), wipe: () => tx('readwrite', (st) => st.clear()).catch(() => {}), clear: () => tx('readwrite', (st) => st.clear()).catch(() => {}), del: (k) => tx('readwrite', (st) => st.delete(k)).catch(() => {}) };
   })();
   const ckey = (col) => (SESSION ? SESSION.uid : 'anon') + '|' + NS + '|' + col;
   const saveT = new Map();
@@ -266,7 +342,7 @@
       }
       fresh = true; st.early = false;
       const c = LITE.on ? (st.ready && st.got ? { at: st.got, rows: [...st.map] } : null) : await IDB.get(ckey(col));
-      if (!c) throw e;
+      if (!c) { MT.hurt(); throw e; }
       st.map = new Map(c.rows); st.ready = true; st.cachedAt = c.at; if (!offAt || c.at < offAt) offAt = c.at; offBar();
       clearTimeout(retryT); retryT = setTimeout(refreshAll, 20000);
     });
@@ -300,6 +376,7 @@
   function startRealtime() {
     if (!API.subscribe) return;
     API.subscribe(NS, (ev) => {
+      if (ev.type === 'me') { askMe(ev.h); return; } if (ev.type === 'mt') { MT.ping(); return; }
       const st = COLS.get(ev.col); if (!st) return;
       st.sig = ''; st.ev++; if (st.rh) st.rh.delete(ev.id); // 下载中途收到的推送也记一笔：这套的指纹作废、这一条下次一定重下
       if (!st.ready) return;
@@ -479,7 +556,7 @@
 
   // ---------- 账号：登录 / 注册 / 退出、老板管人员 ----------
   function forgetMe() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('me|')) localStorage.removeItem(k); } catch (e) {} }
-  async function online() { if (!navigator.onLine) return false; try { await boot(); if (API.ping) await API.ping(); return true; } catch (e) { return false; } }
+  async function online() { if (!navigator.onLine || MT.on) return false; try { await boot(); if (API.ping) await Promise.race([API.ping(), MT.wait]); return true; } catch (e) { return false; } }
   window.SBACC = { online, clearCache: () => { forgetMe(); return IDB.clear(); },
     boot, get session() { return SESSION; }, get me() { return ME_ROW; }, isOwner, perms, has, api: () => API };
 })();
