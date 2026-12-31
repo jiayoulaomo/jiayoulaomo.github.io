@@ -88,7 +88,8 @@
           h.set('Authorization', 'Bearer ' + k); o = Object.assign({}, o, { headers: h });
         }
       }
-      const r = await fetch(u, o);
+      const wr = !/^(GET|HEAD)$/i.test((o && o.method) || (u && u.method) || 'GET'); let r; // 正在写的有几件（换新版前要等它写完）
+      if (wr) window.__wr = (window.__wr || 0) + 1; try { r = await fetch(u, o); } finally { if (wr) window.__wr--; }
       if (r.status >= 400 && r.status < 500 && url.includes('grant_type=refresh_token')) { let j = null; try { j = await r.clone().json(); } catch (e) {} if (j && (j.error_code || j.code) === 'user_banned') await goneMe(); }
       if (api) {
         if (r.status === 423) { MT.set(true); throw new TypeError('Failed to fetch'); }

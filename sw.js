@@ -1,11 +1,20 @@
 // 离线缓存：图库原图、上传的照片、识别程序存在手机里；网页本身优先拿最新的
-const V = 'v111';
+const V = 'v112';
 const IMG = 'imgs-v1', BLOBS = 'blobs-v1', LIB = 'lib-v1', SHELL = 'shell-' + V;
 const SHELL_FILES = ['./', 'index.html', 'ledger.html', 'ledger.enc', 'index.enc', 'config.js', 'supa.js', 'ocr.js', 'vis.js', 'acct.js', 'app.js', 'ui.css', 'ui.js', 'i18n.js', 'i18n-es.js', 'data.json', 'tags.json', 'who.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
-  const c = await caches.open(SHELL);
-  const lt = await lite();
-  for (const f of SHELL_FILES) { if (lt && /^(data|tags|who)\.json$/.test(f)) continue; try { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) await c.put(new URL(f, self.location.href).href, r); } catch (er) {} }
+  // 整套都下载好、对得上才换；断网、没下完就算了，继续用旧的那一套，下次再来
+  const had = await caches.has(SHELL), c = await caches.open(SHELL), at = (f) => new URL(f, self.location.href).href;
+  try {
+    const lt = await lite();
+    for (const f of SHELL_FILES) {
+      if (lt && /^(data|tags|who)\.json$/.test(f)) continue;
+      const r = await fetch(f, { cache: 'no-cache' });
+      if (r.ok) await c.put(at(f), r); else if (r.status !== 404 || /^(index|config|supa|app|acct|ui|i18n)\b/.test(f)) throw new Error(f);
+    }
+    const m = /index\.enc\?v=([0-9a-f]+)/.exec(await (await c.match(at('index.html'))).text()), h = new Uint8Array(await crypto.subtle.digest('SHA-256', await (await c.match(at('index.enc'))).arrayBuffer()));
+    if (m && !Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('').startsWith(m[1])) throw new Error('mismatch');
+  } catch (er) { if (!had) await caches.delete(SHELL); throw er; }
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
