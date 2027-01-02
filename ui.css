@@ -99,7 +99,6 @@ body.ui .info .stk { font-size: 12px; color: var(--muted); background: transpare
 body.ui .info .stk.out { color: var(--accent); }
 body.ui .more { border-radius: 14px; background: var(--panel); box-shadow: var(--sh); border: 0; }
 
-/* ---------- 底部栏：图库 / 开单 / 我的 ---------- */
 #uinav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 14; background: color-mix(in srgb, var(--panel) 94%, transparent); border-top: 1px solid var(--line); padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px)); }
 #uinav > div { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: end; }
 #uinav button { display: flex; flex-direction: column; align-items: center; gap: 3px; font: 600 12px var(--font-body); color: var(--muted); padding: 4px 0; position: relative; background: none; border: 0; cursor: pointer; }
@@ -159,7 +158,6 @@ body.ui .btn.primary { background: var(--brand); color: var(--brand-fg); border-
 #mep #setlist { display: contents; }
 body.ui #whoami.uioff { display: none; }
 .uish .go { position: sticky; bottom: 0; box-shadow: 0 -10px 0 var(--panel), 0 10px 0 var(--panel); }
-/* 开单：不要共享清点；确认出库第一下变色；往左滑删除 */
 body.ui #oshare, body.ui #oshh { display: none !important; }
 body.ui .oline.ordl.ck { background: var(--bg); }
 body.ui .oline.ordl .ofoot > .x { display: none; }
@@ -190,7 +188,6 @@ body.ui #acctp .msg:empty { min-height: 0; margin: -4px 0; }
 body.ui #acctp .or { margin: 4px 0 0; }
 body.ui #acctp .btn.link { justify-self: start; padding: 4px 0; min-height: 0; }
 
-/* ---------- 扫描开单（相机页）：画面铺满、下面是圆角面板，按钮更大更好按 ---------- */
 body.ui #scan { background: #0b0c0e; }
 body.ui #scan #scv { object-fit: cover; min-height: 54vh; }
 body.ui #scx { left: 12px; right: auto; top: calc(12px + env(safe-area-inset-top, 0px)); height: 40px; padding: 0 16px 0 12px; border-radius: 999px; background: rgba(18,19,22,.55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font: 600 15px var(--font-body); letter-spacing: .02em; }
@@ -224,7 +221,6 @@ body.ui #scan .sczoom { position: absolute; right: 12px; top: calc(12px + env(sa
 body.ui #scan .sczoom button { min-width: 40px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: #fff; font: 700 13px var(--font-body); }
 body.ui #scan .sczoom button.on { background: #fff; color: #111; }
 
-/* ---------- 开单页：顶上一排“大厅”“记录”；手机窄也不挤出屏幕 ---------- */
 body.ui #ord .sheet-bar { gap: 8px; }
 body.ui #ord .sheet-bar .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.ui #ord .sheet-bar #olbtn, body.ui #ord .sheet-bar #ohbtn { flex: none; height: 38px; min-height: 38px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--panel); box-shadow: var(--sh); font: 600 14px var(--font-body); white-space: nowrap; max-width: 42vw; overflow: hidden; text-overflow: ellipsis; }
@@ -233,7 +229,6 @@ body.ui #ord .finder-body, body.ui #ord .box, body.ui #ord .search { min-width: 
 body.ui #ord .search input { min-width: 0; }
 body.ui #ord .ofrow > .btn { height: 46px; min-height: 46px; border-radius: 14px; background: var(--panel); box-shadow: var(--sh); border: 0; font: 600 14.5px var(--font-body); }
 body.ui #ord .oline .qrow > * { min-width: 0; }
-/* 开单大厅：一单一张卡片 */
 body.ui #ollist .olc { text-align: left; width: 100%; border: 0; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh); padding: 14px 16px; display: grid; gap: 4px; font: inherit; color: var(--fg); }
 body.ui #ollist .olc.cur { box-shadow: 0 0 0 2px var(--brand) inset, var(--sh); }
 body.ui #ollist .olc .hd { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 16px; }
@@ -262,7 +257,6 @@ body.ui #ollist .olc .m { font-size: 13.5px; color: var(--muted); overflow: hidd
 #prnset .prnappst, #prnset .prnhostst { margin: 6px 0 0; }
 #prnset .prnappbat { margin-top: 8px; width: 100%; }
 
-/* 开单大厅：按人分，名字在上面，下面是这个人开的所有单 */
 #ollist .olg { display: flex; align-items: center; gap: 10px; margin: 18px 4px 8px; }
 #ollist .olg:first-child { margin-top: 4px; }
 #ollist .olg .av { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
@@ -271,7 +265,6 @@ body.ui #ollist .olc .m { font-size: 13.5px; color: var(--muted); overflow: hidd
 #ollist .olc .hd { align-items: center; }
 #ollist .olc .hd .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 开单页的搜索框跟首页一个样：一整块白底，输入框不再套框，ABC 是小灰块，清空是浅灰字 */
 body.ui #ord .finder-body > .search { background: var(--panel); border-radius: 16px; box-shadow: var(--sh); padding: 0 6px; min-height: 50px; align-items: center; gap: 6px; }
 body.ui #ord .search #oq { background: transparent; border: 0; box-shadow: none !important; min-height: 48px; font-size: 16px; padding-inline: 8px 4px; }
 body.ui #okb { width: auto; height: 32px; padding: 0 9px !important; border-radius: 9px; background: var(--soft); border: 0; font: 700 12px var(--font-code); color: var(--muted); }

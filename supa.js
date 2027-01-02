@@ -1,10 +1,9 @@
 // 家有老墨 B · 独立版：用 Supabase 实现原来网页用的 window.claude.use(...)，原来的程序基本不用改。
-// 需要先有 window.SUPA_CFG = {url, key}（config.js）和 supabase-js；页面用 window.APP_NS 区分 'shop' / 'ledger'。
 (function () {
   'use strict';
   // 有的设备不在本机留资料：只留登录、语言、几样设置，别的只放在内存里，关掉就没了（记号 lite；没有记号的设备一切照旧）
   const LITE = (() => {
-    const KEEP = /^(sb-|sk\||lite$|lang$|prnHost$|prnDev$|prnW$|booting$|bootfail$|scgeo$|sczoom|camid$|camlab$|gemUntil$|gemFails$)/, SP = window.Storage && Storage.prototype, M = new Map();
+    const KEEP = /^(sb-|sk\||lite$|lang$|kbd$|prnHost$|prnDev$|prnW$|booting$|bootfail$|scgeo$|sczoom|camid$|camlab$|gemUntil$|gemFails$)/, SP = window.Storage && Storage.prototype, M = new Map();
     let on = false, set = false; try { on = localStorage.getItem('lite') === '1'; } catch (e) {}
     const G = SP && SP.getItem, P = SP && SP.setItem, D = SP && SP.removeItem, mine = (t) => { try { return on && t === window.localStorage; } catch (e) { return false; } };
     const hook = () => { if (set || !SP) return; set = true;
@@ -69,7 +68,7 @@
     window.addEventListener('online', () => { if (on) ask(); });
     window.__MT = M; return M;
   })();
-  const ALL = ['ord', 'ordok', 'ohist', 'stock', 'po', 'rcv', 'move', 'ck', 'srec', 'up', 'edit', 'apv', 'ledger', 'audit', 'prn', 'prt', 'scr'];
+  const ALL = ['ord', 'ordok', 'ohist', 'stock', 'po', 'rcv', 'move', 'ck', 'srec', 'up', 'edit', 'apv', 'audit', 'prn', 'prt', 'scr'];
   const WR = ['ord', 'ordok', 'rcv', 'move', 'ck', 'po', 'up', 'edit', 'apv'];
   window.BLOB = (CFG.url || '') + '/storage/v1/object/public/assets/';
   const GCID = '1073094206351-mt2rjel8i2tjdb3rbsaj15126ll7gc8i.apps.googleusercontent.com'; // Google 登录用的公开编号（网页那个）
@@ -131,8 +130,6 @@
         }
         return out;
       },
-      // 每套资料的“指纹”（col_sig，照现有权限规则算，只回指纹不回资料）：回到网页时先比指纹，变了才整套重下
-      // 每条资料的指纹（col_rows，照权限规则；按编号排好，每次最多 1000 条，分页拿）
       async rowSigs(ns, col) {
         const out = [];
         for (let from = 0; ; from += 1000) {
@@ -164,7 +161,7 @@
       async putMany(ns, rows) { for (let i = 0; i < rows.length; i += 200) chk(await sb.from('docs').upsert(rows.slice(i, i + 200).map((r) => ({ ns, col: r.col, id: r.id, data: r.data, upd: new Date().toISOString() })))); },
       async uploadAs(name, blob) { const r = await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'image/jpeg', cacheControl: '31536000', upsert: false }); if (r.error && !/exist|duplicate|409/i.test(String(r.error.message || '') + ' ' + String(r.error.statusCode || r.error.status || ''))) throw r.error; }, // 已经传过的同一张照片就跳过
       async ping() { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000); try { const r = await sb.from('docs').select('id').limit(1).abortSignal(c.signal); if (r.error && /fetch|network|abort/i.test(String(r.error.message))) throw r.error; } finally { clearTimeout(t); } },
-      async members() { const r = await sb.rpc('members_full'); if (!r.error && Array.isArray(r.data) && r.data.length) return r.data; return chk(await sb.from('members').select('uid,name,is_owner,perms,at').order('at')) || []; }, // 邮箱只有老板拿得到
+      async members() { const r = await sb.rpc('members_full'); if (!r.error && Array.isArray(r.data) && r.data.length) return r.data; return chk(await sb.from('members').select('uid,name,is_owner,perms,at').order('at')) || []; },
       async rpc(name, args) { return chk(await sb.rpc(name, args)); },
       async tok() { const r = await sb.auth.getSession(); return (r && r.data && r.data.session && r.data.session.access_token) || ''; },
       async upload(name, blob) { chk(await sb.storage.from('assets').upload(name, blob, { contentType: blob.type || 'application/octet-stream', cacheControl: '31536000', upsert: false })); },
@@ -218,15 +215,15 @@
       if (!API) { if (CFG.url) MT.ask(); return; }
       try { SESSION = await API.session(); } catch (e) { SESSION = null; }
       if (!window.__SB_API) await MT.first();
-      if (SESSION) { // 自己的权限：联网时记一份，没网时用记下的
+      if (SESSION) {
         const k = 'me|' + SESSION.uid;
         let old = null; try { old = JSON.parse(localStorage.getItem(k) || 'null'); } catch (x) { old = null; }
         const keep = (row) => { try { localStorage.setItem(k, JSON.stringify(row)); } catch (e) {} }, lost = (row) => !!(API.renew && old && (old.perms || []).length && !((row && row.perms) || []).length); // lost：原来有、现在一样都没有
         const fetchMe = API.me(SESSION.uid).then((row) => { if (!lost(row)) keep(row); return row; });
         const seen = (row) => { const sig = (r) => JSON.stringify(r ? [!!r.is_owner, (r.perms || []).slice().sort()] : null); if (sig(row) !== sig(old)) { const back = () => { keep(row); location.reload(); }; if (lost(row)) API.renew().then(back, () => { // 没问成（多半是刷新打断的）：先不记，再来一次；还不成就照旧
               let n = 1; try { n = +sessionStorage.getItem('mr') || 0; sessionStorage.setItem('mr', n ? '' : '1'); } catch (e) {} if (n) back(); else location.reload(); }); else back(); } else ME_ROW = row; };
-        MT.back = () => API.me(SESSION.uid).then((row) => { old = ME_ROW; seen(row); }).catch(() => {}); // 放开以后再核对一次权限
-        if (old) { // 手机里记着上次的权限：先用它马上打开，后台再核对；权限变了就重新打开一次
+        MT.back = () => API.me(SESSION.uid).then((row) => { old = ME_ROW; seen(row); }).catch(() => {});
+        if (old) {
           ME_ROW = old; fetchMe.then(seen).catch(() => {});
         } else {
           try { ME_ROW = await fetchMe; } catch (e) { ME_ROW = null; }
@@ -254,7 +251,7 @@
     try { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SESSION.uid))); if (Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24) !== h) return; meT = Date.now(); await API.renew(); } catch (e) {}
   }
   const isOwner = () => !!(ME_ROW && ME_ROW.is_owner);
-  const perms = () => (isOwner() ? ALL.slice() : ((ME_ROW && ME_ROW.perms) || []).filter((k) => ALL.includes(k)));
+  const perms = () => (isOwner() ? ALL.slice() : ((ME_ROW && ME_ROW.perms) || []).slice());
   const has = (k) => isOwner() || perms().includes(k);
   const anyW = () => isOwner() || WR.some(has);
 
@@ -294,7 +291,7 @@
   function load(col, knownSig, evAt) {
     const st = colSt(col);
     if (!st.loading) {
-      let fresh = false; const ev0 = evAt !== undefined ? evAt : st.ev; // 拿指纹以后本地这套有过任何改动（推送、自己改），这次的指纹就不算数
+      let fresh = false; const ev0 = evAt !== undefined ? evAt : st.ev;
       if (!st.ready) IDB.get(ckey(col)).then((c) => { // 先拿手机里存的显示出来，不用等网；网上的到了再换成最新的
         if (fresh || st.ready || !c || !c.rows) return;
         st.map = new Map(c.rows); st.ready = true; st.early = true; emit(col);
@@ -323,7 +320,7 @@
               for (const id of need) { if (got.has(id)) map.set(id, got.get(id)); else { map.delete(id); rh.delete(id); } }
             }
             return { map, rh, sig };
-          } catch (e) { /* 出错就退回整套重下 */ }
+          } catch (e) {  }
         }
         // 整套重下：先拿每条指纹再拿资料（指纹只会比资料旧，旧了下次会补，不会漏）
         let rh = null;
@@ -338,7 +335,7 @@
     }).catch(async (e) => {
       st.loading = null;
       const m = String((e && e.message) || e || '');
-      if (!/fetch|network|Failed|timeout|abort|load/i.test(m) && navigator.onLine) { // 不是没网，是别的错（比如没权限）：存的旧数据也不能再给人看
+      if (!/fetch|network|Failed|timeout|abort|load/i.test(m) && navigator.onLine) {
         fresh = true; if (st.early) { st.early = false; st.ready = false; st.map = new Map(); } IDB.del(ckey(col)); throw e;
       }
       fresh = true; st.early = false;
@@ -351,8 +348,8 @@
     return st.loading;
   }
   // 有两样记录单独存一份、只有看得到的人拿得到；这里并回原来那条，网页照旧用。存的时候带个记号，后台再分开放
-  const XK = ['ph', 'rv'], XR = ALL.filter((k) => !['ord', 'up', 'prn', 'prt', 'scr'].includes(k));
-  const isX = (col) => NS === 'shop' && col === 'edits' && XR.some(has);
+  const XK = ['ph', 'rv'], XR = (k) => !['ord', 'up', 'prn', 'prt', 'scr'].includes(k);
+  const isX = (col) => NS === 'shop' && col === 'edits' && perms().some(XR);
   const xSt = () => { const x = COLS.get('iph'); return x && x.ready ? x : null; };
   function xMix(col, id, d) {
     if (!d || !isX(col)) return d;
@@ -399,7 +396,7 @@
   async function runCheck() {
     const cols = [...ckWant].filter((c) => { const st = COLS.get(c); return st && (st.ready || st.cachedAt); }); ckWant.clear();
     if (!cols.length || !API) return;
-    const evAt = new Map(cols.map((c) => [c, COLS.get(c).ev])); // 先记下问指纹前的改动次数
+    const evAt = new Map(cols.map((c) => [c, COLS.get(c).ev]));
     let sg = null;
     if (API.sigs) { try { sg = await API.sigs(NS, cols); } catch (e) { sg = null; } } // 拿不到指纹（没网、函数不在）：跟以前一样整套重下
     for (const col of cols) {
@@ -491,17 +488,15 @@
 
   // ---------- 用户 ----------
   const USER = {
-    async isOwner() { await boot(); return NS === 'ledger' ? has('ledger') : isOwner(); },
-    async canEdit() { await boot(); return NS === 'ledger' ? has('ledger') : has('ordok'); },
-    async can(what) { await boot(); return NS === 'ledger' ? has('ledger') : anyW(); },
+    async isOwner() { await boot(); return isOwner(); },
+    async canEdit() { await boot(); return has('ordok'); },
+    async can(what) { await boot(); return anyW(); },
     async perms() { await boot(); return perms(); },
     async id() { await boot(); return SESSION ? SESSION.uid : null; },
-    // App 通知：登记 / 取消这台手机的暗号（notify.sql）
     async notifReg(tok) { await boot(); if (!SESSION || NS !== 'shop') throw new Error('not signed in'); await API.rpc('notif_register', { p_tok: tok }); },
     async notifUnreg(tok) { await boot(); if (!API) return; await API.rpc('notif_unregister', { p_tok: tok }); },
     async prnReg(tok) { await boot(); if (!SESSION || NS !== 'shop') throw new Error('not signed in'); await API.rpc('prn_register', { p_tok: tok }); },
     async prnUnreg(tok) { await boot(); if (!API) return; await API.rpc('prn_unregister', { p_tok: tok }); },
-    // 开单大厅（hall-pubp.sql）：看能不能改、改别人的单、申请、同意、大厅里的人名
     async hall(name, args) { await boot(); if (!/^(hall|ord)_[a-z]{2,8}$/.test(name)) throw new Error('bad call'); if (!SESSION || NS !== 'shop') throw new Error('not signed in'); return API.rpc(name, args || {}); },
     async profiles(ids) {
       await boot(); const out = {};
@@ -546,16 +541,15 @@
       if (name === 'sample') return window.LOCAL_SAMPLE || null; // 本机识别（ocr.js）：没登录也能扫编码
       await boot();
       if (!API) return null;
-      if (name === 'db') return NS === 'ledger' && !has('ledger') ? null : DB;
+      if (name === 'db') return DB;
       if (name === 'user') return USER;
-      if (name === 'assets') return anyW() && NS !== 'ledger' ? ASSETS : null;
+      if (name === 'assets') return anyW() ? ASSETS : null;
       if (name === 'downloads') return DOWNLOADS;
       if (name === 'sample') return window.LOCAL_SAMPLE || null; // 本机识别（ocr.js）
       return null; // permissions 等：独立版没有
     },
   };
 
-  // ---------- 账号：登录 / 注册 / 退出、老板管人员 ----------
   function forgetMe() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('me|')) localStorage.removeItem(k); } catch (e) {} }
   async function online() { if (!navigator.onLine || MT.on) return false; try { await boot(); if (API.ping) await Promise.race([API.ping(), MT.wait]); return true; } catch (e) { return false; } }
   window.SBACC = { online, clearCache: () => { forgetMe(); return IDB.clear(); },

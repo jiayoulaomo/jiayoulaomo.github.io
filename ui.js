@@ -17,6 +17,7 @@
     hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v4l3 2"/>',
     sync: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M4 4v4h4M20 20v-4h-4"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    kbd: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14h8"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
     shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"/>',
@@ -31,7 +32,7 @@
   const EMOJI = /^[\s\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]+/u;
 
   function start() {
-    if (!$('rolebar') || !$('grid') || document.body.classList.contains('ledger')) return;
+    if (!$('rolebar') || !$('grid')) return;
     document.body.classList.add('ui');
     header(); filters(); mePage(); nav(); ordUI(); whTiles();
   }
@@ -133,13 +134,13 @@
   const ROWS = {
     recbtn: 'box', accbtn: 'book', uiohrow: 'list', plbtn: 'print', qrbtn: 'qr', qrtop: 'qr',
     apvbtn: 'check', delbtn: 'trash', audbtn: 'hist', syncbtn: 'sync',
-    setlang: 'globe', notibtn: 'bell', pplbtn: 'users', bakbtn: 'shield', apkbtn: 'android',
+    setlang: 'globe', setkb: 'kbd', notibtn: 'bell', pplbtn: 'users', bakbtn: 'shield', apkbtn: 'android',
   };
   const GROUPS = [
     ['店里', ['recbtn', 'accbtn', 'uiohrow', 'plbtn', 'qrbtn', 'qrtop']],
     ['等你处理', ['apvbtn', 'delbtn', 'audbtn', 'syncbtn']],
     ['这台平板', ['prnset']],
-    ['设置', ['setlang', 'notibtn', 'pplbtn', 'bakbtn', 'apkbtn']],
+    ['设置', ['setlang', 'setkb', 'notibtn', 'pplbtn', 'bakbtn', 'apkbtn']],
   ];
   function mePage() {
     mep = el('div', 'finder'); mep.id = 'mep'; mep.hidden = true;
@@ -150,7 +151,6 @@
     const who = $('whoami'); if (who) prof.querySelector('.pn').appendChild(who);
     for (const id of ['nickbtn', 'nickedit']) if ($(id)) prof.appendChild($(id));
     body.appendChild(prof);
-    // 开单记录：原来在开单页右上角，这里放一个一样作用的入口
     const oh = el('button'); oh.type = 'button'; oh.id = 'uiohrow'; oh.textContent = '开单记录'; oh.hidden = true;
     oh.addEventListener('click', () => { const b = $('ohbtn'); if (b) b.click(); });
     for (const [title, ids] of GROUPS) {
@@ -236,7 +236,7 @@
     const onMe = mep && !mep.hidden;
     h.setAttribute('aria-current', String(!onMe)); me.setAttribute('aria-current', String(onMe));
     const o = $('ordbtn'); mid.disabled = !o || o.hidden;
-    if (nb.classList.contains('noord') !== mid.disabled) nb.classList.toggle('noord', mid.disabled); // 没开单权限（或没登录）就不显示“开单”
+    if (nb.classList.contains('noord') !== mid.disabled) nb.classList.toggle('noord', mid.disabled);
     const n = o ? num(o) : 0;
     const set = (b, v) => { let i = b.querySelector('.bd'); if (!v) { if (i) i.remove(); return; } if (!i) { i = el('i', 'bd'); b.appendChild(i); } if (i.textContent !== String(v)) i.textContent = v; };
     set(mid, n);
@@ -254,11 +254,9 @@
     }
   }
 
-  // ---------- 开单：去掉按钮前的小图、确认出库点两下看得见、往左滑删除 ----------
   function ordUI() {
     const ord = $('ord'), ol = $('olines'), ook = $('ook'), st = $('ostat');
     if (!ord || !ol || !ook || !st) return;
-    // “大厅”和“记录”放到最上面一排
     { const bar = ord.querySelector('.sheet-bar'), olb = $('olbtn'), ohb = $('ohbtn'); if (bar && olb && ohb && olb.parentNode !== bar) bar.insertBefore(olb, ohb); }
     const clean = (root) => {
       for (const b of root.querySelectorAll('button, summary')) {
@@ -272,7 +270,6 @@
       new MutationObserver(() => { if (cq) return; cq = true; Promise.resolve().then(() => { cq = false; clean(root); }); }).observe(root, { childList: true, subtree: true, characterData: true });
       clean(root);
     }
-    // 确认出库：第一下以后按钮变色写“再点一次确认”，5 秒内再点才出库
     let armT = 0;
     const arm = (on) => { clearTimeout(armT); if (ook.classList.contains('arm') !== on) ook.classList.toggle('arm', on); if (on) armT = setTimeout(() => arm(false), 5000); };
     new MutationObserver(() => arm(/再点一次确认。$/.test(st.textContent.trim()))).observe(st, { childList: true, characterData: true, subtree: true });
